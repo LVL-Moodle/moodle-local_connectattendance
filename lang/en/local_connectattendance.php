@@ -1,4 +1,5 @@
 <?php
+$string['connectattendance:panel'] = 'مشاهده پنل تجمیعی در شاخه‌های مجاز';
 $string['pluginname'] = 'گزارش حضور و غیاب';
 $string['connectattendance:view'] = 'مشاهده گزارش جلسات';
 $string['connectattendance:individual'] = 'مشاهده گزارش فردی';

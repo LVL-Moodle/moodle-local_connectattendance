@@ -2,7 +2,7 @@
 defined('MOODLE_INTERNAL') || die();
 $labels = ['حضور کامل','حضور ناقص','حضور کم','غایب'];
 $palette = ['BBF7D0','FED7AA','FECACA','991B1B'];
-$head = ['جلسه','کلاس','نام کاربری','نام','نام خانوادگی','شروع رسمی','پایان محاسبه','مدت مبنا','اولین ورود مؤثر','آخرین خروج مؤثر','تأخیر','تعجیل','تعداد قطعی','زمان قطعی','حضور مفید','درصد','وضعیت پذیرش'];
+$head = ['جلسه','کلاس','نام کاربری','نام','نام خانوادگی','شروع محاسبه','پایان محاسبه','مدت مبنا','اولین ورود مؤثر','آخرین خروج مؤثر','تأخیر','تعجیل','تعداد قطعی','زمان قطعی','حضور مفید','درصد','وضعیت پذیرش'];
 $body = $details = $colors = $extra = [];
 array_splice($head,2,0,['نقش']);
 array_splice($head,8,0,['زنگ تفریح']);
@@ -18,7 +18,7 @@ foreach ($rows as $r) {
     $colors[] = $palette[$j];
     $line = [$title($s),$s['room'],$u->username,$u->firstname,$u->lastname,$clock($r['start']),$clock($r['end']),
         $breaklabel($r['breaks']),lca_duration($r['duration']),$clock($r['first']),$clock($r['last']),
-        lca_duration($r['late']),lca_duration(!$s['b'] && $r['end']===$now ? null : $r['early']),
+        lca_duration($r['late']),lca_duration(!$s['b'] && $now <= $windows[$hours[$r['k']]]->timeend ? null : $r['early']),
         $r['count'],lca_duration($r['gap']),lca_duration($r['seconds']),round($r['percent'],2),$status];
     array_splice($line,2,0,[$u->kind]);
     $body[] = $line;
@@ -30,7 +30,7 @@ foreach ($rows as $r) {
     }
     $extra[] = '<details><summary>جزئیات</summary><div>تعداد قطعی · '.$r['count'].'</div>'.
         '<div>اولین ورود مؤثر · '.$clock($r['first']).'</div><div>آخرین خروج مؤثر · '.$clock($r['last']).'</div>'.
-        ($info ?: 'اتصالی ثبت نشده').'</details>';
+        '<div>مبنای حضور · '.lca_duration($r['duration']).'</div>'.($info ?: 'اتصالی ثبت نشده').'</details>';
 }
 $summary = [];
 foreach ($counts as $kind=>$totals) {
@@ -142,6 +142,9 @@ if (!$key && !$uid) {
         $s = $sessions[$key];
         $w = $windows[$hours[$key]??0]??null;
         echo '<h4>'.$title($s).' تا '.($s['b']?$clock($s['b']):'اکنون').'</h4>';
+        if (!empty($teaching)) {
+            echo '<p>بازهٔ دانش‌آموزان با توجه به حضور معلم · '.$clock($teaching[0]).' تا '.$clock($teaching[1]).'</p>';
+        }
         $savedbreaks = json_decode($w->breaktimes ?? '[]',true);
         if ($w) {
             $net = $w->timeend-$w->timestart-array_sum(array_map(fn($pair)=>$pair[1]-$pair[0],$savedbreaks));

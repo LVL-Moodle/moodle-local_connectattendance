@@ -13,7 +13,9 @@
         for (let el = root.parentElement; el; el = el.parentElement) {
             observer.observe(el,{attributes:true,attributeFilter:['class','style','data-theme','data-bs-theme']});
         }
-        const submit = () => form.requestSubmit();
+        const submit = () => {
+            if (!form.dataset.panel) form.requestSubmit();
+        };
         document.addEventListener('change', event => {
             if (event.target.form === form && event.target.matches('select,input[name=q]')) submit();
         });
@@ -49,6 +51,10 @@
             const grid = popup.querySelector('.lca-grid');
             function choose(d,mo=+m.value,yr=+y.value) {
                 day.value=d; month.value=mo; year.value=yr;
+                if (form.dataset.panel) {
+                    trigger.textContent='▦  '+(yr ? [d && fa(d),months[mo],fa(yr)].filter(Boolean).join(' ') : 'انتخاب تاریخ');
+                    trigger.setAttribute('aria-label',field.querySelector('legend').textContent+' · '+trigger.textContent);
+                }
                 popup.close();
                 submit();
             }

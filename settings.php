@@ -4,6 +4,8 @@ if ($hassiteconfig) {
     $p = 'local_connectattendance';
     $settings = new admin_settingpage($p, get_string('pluginname', $p));
     $ADMIN->add('localplugins', $settings);
+    $ADMIN->add('localplugins', new admin_externalpage('local_connectattendance_panel',
+        'گزارش تجمیعی حضور و غیاب',new moodle_url('/local/connectattendance/panel.php')));
     if (is_siteadmin()) {
         $updateurl = new moodle_url('/local/connectattendance/updates.php');
         $ADMIN->add('localplugins', new admin_externalpage('local_connectattendance_updates',

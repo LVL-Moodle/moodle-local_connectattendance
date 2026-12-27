@@ -8,7 +8,10 @@ require_once($CFG->dirroot.'/mod/adobeconnect/connect_class.php');
 require_once($CFG->dirroot.'/mod/adobeconnect/connect_class_dom.php');
 require_once(__DIR__.'/output.php');
 
-$id = required_param('id', PARAM_INT);
+$id = optional_param('id',0,PARAM_INT);
+if (!$id) {
+    redirect(new moodle_url('/local/connectattendance/panel.php'));
+}
 $cm = get_coursemodule_from_id('adobeconnect', $id, 0, false, MUST_EXIST);
 $course = get_course($cm->course);
 require_login($course, true, $cm);
@@ -69,47 +72,15 @@ $clock = fn($t) => $t ? (new DateTimeImmutable('@'.$t))->setTimezone($tz)->forma
 $jalali = new IntlDateFormatter('fa_IR@calendar=persian',0,0,$tz,IntlDateFormatter::TRADITIONAL,'EEEE d MMMM yyyy');
 $date = fn($t) => $jalali->format($t);
 $api = new source($refresh,$now);
-$users = get_enrolled_users($ctx,'',0,'u.id,u.firstname,u.lastname,u.username,u.email','u.lastname,u.firstname',0,0,true);
-$eligible = (new core_availability\info_module($cm))->filter_user_list($users);
-$teachers = [];
-foreach (['editingteacher','teacher'] as $type) {
-    foreach (get_archetype_roles($type) as $role) {
-        $teachers += get_role_users($role->id,$ctx,true,'u.id','u.id');
-    }
-}
-$roles = array_keys(get_archetype_roles('student'));
-$students = [];
-foreach ($roles as $role) {
-    $students += get_role_users($role,$ctx,true,'u.id','u.id');
-}
-$users = array_intersect_key($users,$teachers) + array_intersect_key($eligible,$students);
-$allowed = groups_get_activity_allowed_groups($cm);
-$restricted = groups_get_activity_groupmode($cm) == SEPARATEGROUPS && !has_capability('moodle/site:accessallgroups',$ctx);
-$names = $logins = $groups = $sessions = $people = $errors = $rows = $missing = [];
-foreach ($users as $u) {
-    $g = groups_get_user_groups($course->id,$u->id,true);
-    $groupids = $g[$cm->groupingid] ?? [];
-    if ($restricted) {
-        $groupids = array_intersect($groupids,array_keys($allowed));
-    }
-    $shared = isset($teachers[$u->id]) && !$restricted && empty($g[0]);
-    if (!$shared && (($restricted || $cm->groupingid) && !$groupids || !isset($eligible[$u->id]))) {
-        continue;
-    }
-    $u->kind = isset($teachers[$u->id]) ? 'معلم' : 'دانش‌آموز';
-    $u->shared = $shared;
-    $groups[$u->id] = $groupids;
-    $names[$u->id] = $u->kind.' · '.$u->lastname.'، '.$u->firstname.' ('.$u->username.')';
-    $logins[$u->id] = mb_strtolower(trim(set_username($u->username,$u->email)));
-}
-$duplicates = array_count_values($logins);
-$rooms = $DB->get_records('adobeconnect_meeting_groups',['instanceid'=>$cm->instance]);
-foreach ($rooms as $room) {
-    $gid = (int)$room->groupid;
-    if ($gid && ($restricted || $cm->groupingid) && !isset($allowed[$gid])) {
-        continue;
-    }
-    $members = array_keys(array_filter($groups, fn($ids,$i)=>!$gid || in_array($gid,$ids) || $users[$i]->shared, ARRAY_FILTER_USE_BOTH));
+require_once(__DIR__.'/roster.php');
+$roster = lca_roster($cm,$course,$ctx);
+$users = $roster['users'];
+$names = $roster['names'];
+$logins = $roster['logins'];
+$duplicates = $roster['duplicates'];
+$rooms = $roster['rooms'];
+$sessions = $people = $errors = $rows = $missing = [];
+foreach ($roster['activityrooms'] as ['room'=>$room,'gid'=>$gid,'members'=>$members]) {
     foreach ($members as $member) {
         $people[$member] = $names[$member];
     }
@@ -211,6 +182,9 @@ foreach ($sessions as $k=>$s) {
         if ($s['b'] && !array_intersect_key($events,$duplicates)) {
             throw new RuntimeException();
         }
+        $breaks = json_decode($w->breaktimes ?? '[]',true);
+        $teaching = \local_connectattendance\lesson::window($s['members'],$users,$logins,$duplicates,
+            $events,$start,$end,$limits,$breaks);
         foreach ($uid ? [$uid] : $s['members'] as $i) {
             $user = $users[$i];
             $login = $logins[$i];
@@ -218,7 +192,12 @@ foreach ($sessions as $k=>$s) {
                 $errors[] = $names[$i].' — شناسه ورود مبهم است. نیاز به بررسی دارد.';
                 continue;
             }
-            $r = calculator::evaluate($events[$login]??[],$start,$end,$limits,json_decode($w->breaktimes ?? '[]',true));
+            $r = \local_connectattendance\lesson::grade($user->kind==='معلم',$teaching,
+                $events[$login]??[],$start,$end,$limits,$breaks);
+            if (!$r) {
+                $missing[$k] = 'حضور معلم در ساعت رسمی احراز نشد. حضور و غیبت دانش‌آموزان محاسبه نشد.';
+                continue;
+            }
             if (($filter>=0 && $filter!==$r['status']) || ($search!=='' && mb_stripos($names[$i],$search)===false)) {
                 continue;
             }

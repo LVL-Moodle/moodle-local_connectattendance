@@ -4,8 +4,8 @@ defined('MOODLE_INTERNAL') || die();
 
 final class updater {
     const COMPONENT = 'local_connectattendance';
-    const REPO = 'lvlahti/lvl-Moodle-AdobeConnectReport';
-    private const SOURCES = [self::REPO, 'LVL-Moodle/lvl-Moodle-AdobeConnectReport', 'LVL-Moodle/moodle-local_connectattendance'];
+    const REPO = 'LVL-Moodle/moodle-local_connectattendance';
+    private const SOURCES = [self::REPO];
 
     public static function latest(array $releases): array {
         $best = [];

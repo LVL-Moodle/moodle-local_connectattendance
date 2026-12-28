@@ -65,7 +65,7 @@ $PAGE->set_title('گزارش حضور و غیاب');
 $PAGE->set_heading($course->fullname);
 $cfg = get_config('local_connectattendance');
 $participantlimit = max(0,(int)($cfg->participantlimit ?? 5));
-$limits = [(int)($cfg->full??80),(int)($cfg->partial??50),(int)($cfg->low??10)];
+$limits = \local_connectattendance\calculator::limits($cfg);
 $now = time();
 $tz = new DateTimeZone('Asia/Tehran');
 $clock = fn($t) => $t ? (new DateTimeImmutable('@'.$t))->setTimezone($tz)->format('H:i:s') : '—';

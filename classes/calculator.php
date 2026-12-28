@@ -2,6 +2,14 @@
 namespace local_connectattendance;
 
 final class calculator {
+    public const LABELS = ['حضور کامل','حضور قابل قبول','حضور ناقص','حضور ناکافی','غیبت'];
+    public const COLORS = ['166534','BBF7D0','FDE68A','FDBA74','991B1B'];
+    public const ABSENT = 4;
+
+    public static function limits(object $cfg): array {
+        return [(int)($cfg->completepct??90),(int)($cfg->acceptablepct??75),
+            (int)($cfg->partialpct??50),(int)($cfg->insufficientpct??30)];
+    }
     public static function validate_breaks(array $breaks, int $start, int $end): array {
         sort($breaks);
         $previous = $start;
@@ -16,7 +24,7 @@ final class calculator {
 
     public static function evaluate(array $events, int $start, int $end, array $limits, array $breaks = []): array {
         if ($end <= $start || !($limits[0] <= 100 && $limits[0] > $limits[1] &&
-                $limits[1] > $limits[2] && $limits[2] > 0)) {
+                $limits[1] > $limits[2] && $limits[2] > $limits[3] && $limits[3] > 0)) {
             throw new \InvalidArgumentException('ساعات یا حدود درصد نامعتبر است');
         }
         sort($events);

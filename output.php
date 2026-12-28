@@ -45,11 +45,15 @@ function lca_export($tables,$colors,$filename) {
                 $style = $sheet->getStyle("A$n:$last$n");
                 $color = $index ? $colors[$index-1] : '174967';
                 $style->getFill()->setFillType('solid')->getStartColor()->setRGB($color);
-                $style->getFont()->getColor()->setRGB(in_array($color,['174967','991B1B'])?'FFFFFF':'172132');
+                $style->getFont()->getColor()->setRGB(in_array($color,['174967','166534','991B1B'])?'FFFFFF':'172132');
             }
         }
         $sheet->setAutoFilter("A1:$last".(count($body)+1));
     }
+    lca_send_book($book,$filename);
+}
+
+function lca_send_book($book,$filename) {
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header("Content-Disposition: attachment; filename=\"attendance.xlsx\"; filename*=UTF-8''".rawurlencode($filename));
     header('Cache-Control: private, no-store');

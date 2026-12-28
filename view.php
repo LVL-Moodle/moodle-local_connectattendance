@@ -1,13 +1,13 @@
 <?php
 defined('MOODLE_INTERNAL') || die();
-$labels = ['حضور کامل','حضور ناقص','حضور کم','غایب'];
-$palette = ['BBF7D0','FED7AA','FECACA','991B1B'];
+$labels = \local_connectattendance\calculator::LABELS;
+$palette = \local_connectattendance\calculator::COLORS;
 $head = ['جلسه','کلاس','نام کاربری','نام','نام خانوادگی','شروع محاسبه','پایان محاسبه','مدت مبنا','اولین ورود مؤثر','آخرین خروج مؤثر','تأخیر','تعجیل','تعداد قطعی','زمان قطعی','حضور مفید','درصد','وضعیت پذیرش'];
 $body = $details = $colors = $extra = [];
 array_splice($head,2,0,['نقش']);
 array_splice($head,8,0,['زنگ تفریح']);
 $breaklabel = fn($items)=>implode('، ',array_map(fn($pair)=>$clock($pair[0]).' تا '.$clock($pair[1]),$items)) ?: '—';
-$counts = ['معلم'=>array_fill(0,4,0),'دانش‌آموز'=>array_fill(0,4,0)];
+$counts = ['معلم'=>array_fill(0,5,0),'دانش‌آموز'=>array_fill(0,5,0)];
 $title = fn($s) => $date($s['a']).' · '.$clock($s['a']).(!$s['b']?' · زنده':'');
 foreach ($rows as $r) {
     $u = $r['user'];
@@ -222,7 +222,7 @@ if (!$key && !$uid) {
             foreach ($columns as $col) {
                 echo '<td>'.s((string)$line[$col]).'</td>';
             }
-            echo '<td><strong style="background:#'.$colors[$i].';color:'.($colors[$i]==='991B1B'?'white':'#172132').'">'.
+            echo '<td><strong style="background:#'.$colors[$i].';color:'.(in_array($colors[$i],['166534','991B1B'])?'white':'#172132').'">'.
                 $status.'</strong></td><td>'.$extra[$i].'</td></tr>';
         }
         echo '</tbody></table></div>';

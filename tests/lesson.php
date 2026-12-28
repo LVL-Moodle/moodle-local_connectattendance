@@ -12,7 +12,7 @@ function expect_lesson($condition) {
         throw new Exception('Unexpected teaching window or grade');
     }
 }
-$limits = [80,50,10];
+$limits = [90,75,50,30];
 $users = [(object)['kind'=>'معلم'],(object)['kind'=>'دانش‌آموز'],(object)['kind'=>'معلم']];
 $logins = ['t','s','other'];
 $events = ['t'=>[[900,6000]],'s'=>[[-90,7300]]];
@@ -27,5 +27,5 @@ $s = lesson::grade(false,$w,[[960,2700],[3300,5880]],0,7200,$limits,[[120,240],[
 expect_lesson($s['late']===60 && $s['early']===120 && $s['duration']===4500 && !$s['gap']);
 expect_lesson($window([])===null && lesson::grade(false,null,[],0,7200,$limits,[])===null);
 expect_lesson($window($events+['other'=>[[-60,7800]]])===[0,7200]);
-expect_lesson(lesson::grade(false,$w,[],0,7200,$limits,[])['status']===3);
+expect_lesson(lesson::grade(false,$w,[],0,7200,$limits,[])['status']===4);
 echo "Teacher and student windows passed\n";

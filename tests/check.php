@@ -14,14 +14,14 @@ function check($ok) {
 }
 $start = strtotime('2026-01-01T09:00:00Z');
 // Minutes from 08:10. Teaching resumes at 09:10 after a 15-minute break.
-$lesson = fn($events,$end=105,$breaks=[[45,60]])=>calculator::evaluate($events,0,$end,[80,50,10],$breaks);
+$lesson = fn($events,$end=105,$breaks=[[45,60]])=>calculator::evaluate($events,0,$end,[90,75,50,30],$breaks);
 foreach ([[[0,105]],[[0,45],[60,105]],[[0,50],[55,105]]] as $connections) {
     $x = $lesson($connections);
     check($x['duration']===90 && $x['seconds']===90 && $x['percent']==100 && !$x['count'] && !$x['gap']);
 }
 $x = $lesson([[0,45],[65,105]]);
 check($x['seconds']===85 && $x['gap']===5 && $x['count']===1);
-check($lesson([[45,60]])['status']===3);
+check($lesson([[45,60]])['status']===4);
 check($lesson([[48,105]])['late']===45);
 check($lesson([[0,59]])['early']===45);
 check($lesson([[0,55]],55)['duration']===45);
@@ -36,14 +36,14 @@ $now = $start+600;
 $s = ['a'=>$start,'b'=>null,'sco'=>12,'n'=>1];
 $r = simplexml_load_string('<row sco-id="12"><login>Alex</login><date-created>2026-01-01T09:02:00Z</date-created><status>in-progress</status></row>');
 $events = source::parse([$r],$s,$now);
-$calc = fn($e,$end=600)=>calculator::evaluate($e,$start,$start+$end,[80,50,10]);
+$calc = fn($e,$end=600)=>calculator::evaluate($e,$start,$start+$end,[90,75,50,30]);
 $x = $calc($events['alex']);
-check($x['seconds']===480 && $x['status']===0 && $x['late']===120);
-check($calc([])['status']===3);
-check($calc($events['alex'],3600)['status']===2);
+check($x['seconds']===480 && $x['status']===1 && $x['late']===120);
+check($calc([])['status']===4);
+check($calc($events['alex'],3600)['status']===4);
 $x = $calc([[$start+51,$now+60],[$start-10,$start+40],[$start+30,$start+50]]);
 check($x['gap']===1 && $x['count']===1 && $x['seconds']===599 && !$x['late'] && !$x['early']);
-foreach ([59=>3,60=>2,299=>2,300=>1,479=>1,480=>0] as $sec=>$expected) {
+foreach ([0=>4,179=>4,180=>3,299=>3,300=>2,449=>2,450=>1,539=>1,540=>0,600=>0] as $sec=>$expected) {
     check($calc([[$start,$start+$sec]])['status']===$expected);
 }
 try {
@@ -52,3 +52,11 @@ try {
 } catch (RuntimeException $e) {
     echo "Attendance tests passed\n";
 }
+require __DIR__.'/../classes/register_book.php';
+[$problems,$quality] = \local_connectattendance\register_book::stats([
+    ['late'=>60,'early'=>0,'gap'=>30,'status'=>0],
+    ['late'=>0,'early'=>0,'gap'=>90,'status'=>4],
+]);
+check($problems == [1,0.5,1,0,0,0,2,1,2]);
+check($quality == [1,0,0,0,1,0.5,0,0,0,0.5]);
+echo "Register checks passed\n";

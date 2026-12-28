@@ -2,6 +2,12 @@
 defined('MOODLE_INTERNAL') || die();
 echo $OUTPUT->header();
 echo '<section class="lca" dir="rtl"><h2>گزارش تجمیعی حضور و غیاب</h2>';
+if ($canexport && $activities) {
+    echo html_writer::link(new moodle_url('/local/connectattendance/register.php',['category'=>$category]),'سیاهه و کیفیت حضور',['class'=>'btn btn-outline-primary m-1']);
+    if ($individual) {
+        echo html_writer::link(new moodle_url('/local/connectattendance/student.php',['category'=>$category]),'جزئیات دانش‌آموزان',['class'=>'btn btn-outline-primary m-1']);
+    }
+}
 echo '<form class="lca-fields" method="get"><label>شاخه یا سال تحصیلی'.
     html_writer::select($branches,'category',$category,false).'</label><button class="btn btn-outline-primary">باز کردن شاخه</button></form>';
 echo '<p>شاخهٔ انتخابی و زیرشاخه‌های مجاز آن · '.count($courses).' درس · '.count($activities).' فعالیت انتخاب‌شده</p>';

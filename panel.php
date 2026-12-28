@@ -3,7 +3,7 @@ use local_connectattendance\lesson;
 use local_connectattendance\persian_date;
 use local_connectattendance\source;
 
-require_once('../../config.php');
+require_once(__DIR__.'/../../config.php');
 require_login();
 require_once($CFG->dirroot.'/mod/adobeconnect/locallib.php');
 require_once($CFG->dirroot.'/mod/adobeconnect/connect_class.php');
@@ -11,18 +11,28 @@ require_once($CFG->dirroot.'/mod/adobeconnect/connect_class_dom.php');
 require_once(__DIR__.'/output.php');
 require_once(__DIR__.'/roster.php');
 
-$base = '/local/connectattendance/panel.php';
+$special = defined('LCA_REPORT') ? LCA_REPORT : '';
+$personal = $special === 'student';
+$base = '/local/connectattendance/'.($special ?: 'panel').'.php';
+$heading = $personal ? 'جزئیات مشکلات حضور دانش‌آموزان' : ($special ? 'سیاههٔ حضور و کیفیت حضور دانش‌آموزان' : 'گزارش تجمیعی حضور و غیاب');
+$chosen = $personal && !optional_param('reload',0,PARAM_BOOL) ? array_unique(optional_param_array('pupils',[],PARAM_INT)) : [];
+$pupils = $records = [];
 $category = optional_param('category',0,PARAM_INT);
 $selected = array_unique(optional_param_array('courses',[],PARAM_INT));
 $person = optional_param('reload',0,PARAM_BOOL) ? 0 : optional_param('person',0,PARAM_INT);
 $role = optional_param('role','all',PARAM_ALPHA);
 $mode = optional_param('mode','all',PARAM_ALPHA);
+if ($special) {
+    $person = 0;
+    $role = 'students';
+    $mode = 'all';
+}
 $export = optional_param('xlsx',0,PARAM_BOOL);
 $run = optional_param('run',0,PARAM_BOOL) || $export;
 $allcounts = optional_param('allcounts',0,PARAM_BOOL);
 $now = time();
 $cfg = get_config('local_connectattendance');
-$limits = [(int)($cfg->full??80),(int)($cfg->partial??50),(int)($cfg->low??10)];
+$limits = \local_connectattendance\calculator::limits($cfg);
 $limit = max(0,(int)($cfg->participantlimit??5));
 $fmt = new IntlDateFormatter('fa_IR@calendar=persian',0,0,'Asia/Tehran',IntlDateFormatter::TRADITIONAL,'EEEE d MMMM yyyy');
 $date = fn($t)=>$fmt->format($t);
@@ -53,7 +63,7 @@ if (!$branches || ($category && !isset($branches[$category]))) {
 $category = $category ?: array_key_first($branches);
 $PAGE->set_url($base,['category'=>$category]);
 $PAGE->set_context(context_coursecat::instance($category));
-$PAGE->set_title('گزارش تجمیعی حضور و غیاب');
+$PAGE->set_title($heading);
 $PAGE->set_heading('گزارش تجمیعی Adobe Connect');
 $PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js'));
 
@@ -80,10 +90,21 @@ foreach ($DB->get_records_sql($sql,$args) as $course) {
             continue;
         }
         $allowed = has_capability($cap.'individual',$ctx);
+        if ($special && (!has_capability($cap.'export',$ctx) || ($personal && !$allowed))) {
+            continue;
+        }
         $individual = $individual && $allowed;
         $canexport = $canexport && has_capability($cap.'export',$ctx);
         $roster = lca_roster($cm,$course,$ctx);
         foreach ($roster['activityrooms'] as $room) {
+            if ($special) {
+                foreach ($room['members'] as $member) {
+                    $pupil = $roster['users'][$member];
+                    if ($pupil->kind==='دانش‌آموز') {
+                        $pupils[$member] = $pupil->lastname.' '.$pupil->firstname;
+                    }
+                }
+            }
             if ($allowed) {
                 foreach ($room['members'] as $member) {
                     $people[$member] = $roster['names'][$member];
@@ -93,7 +114,7 @@ foreach ($DB->get_records_sql($sql,$args) as $course) {
         $activities[$cm->id] = compact('course','cm','roster');
     }
 }
-if (array_diff($selected,array_keys($courses)) || ($person && (!$individual || !isset($people[$person]))) ||
+if (array_diff($chosen,array_keys($pupils)) || array_diff($selected,array_keys($courses)) || ($person && (!$individual || !isset($people[$person]))) ||
         ($export && (!$canexport || !$activities))) {
     $deny();
 }
@@ -115,13 +136,20 @@ foreach (['from','to'] as $prefix) {
 if (!$error && $bounds['to'] && $bounds['from']>$bounds['to']) {
     $error = 'تاریخ پایان پیش از شروع است.';
 }
+if ($special && $run && !$error) {
+    if (!$bounds['from'] || !$bounds['to']) {
+        $error = 'ابتدا و انتهای بازهٔ شمسی را انتخاب کنید.';
+    } else if ($personal && !$chosen) {
+        $error = 'حداقل یک دانش‌آموز انتخاب کنید.';
+    }
+}
 $roles = ['all'=>'همه افراد','teachers'=>'معلم','students'=>'دانش‌آموز'];
 $modes = ['all'=>'همه سوابق','absent'=>'غایبان','late'=>'تأخیر','early'=>'تعجیل','low'=>'حضور کمتر از حد کامل',
     'gap'=>'دارای قطعی','missing'=>'ساعت ثبت نشده'];
 if (!isset($roles[$role],$modes[$mode])) {
     throw new invalid_parameter_exception();
 }
-$labels = ['کامل','ناقص','کم','غایب'];
+$labels = \local_connectattendance\calculator::LABELS;
 $rows = $issues = $totals = $times = $links = $colors = $bycourse = [];
 $coursehead = ['درس','نقش','جلسات','نفرجلسه','غیبت','تأخیر','تعجیل','درصد حضور'];
 $head = ['جلسه','درس','کلاس','نقش','نام و نام خانوادگی','شروع مبنا','پایان مبنا','مدت مبنا','حضور مفید','تأخیر','تعجیل','قطعی','درصد','وضعیت'];
@@ -135,6 +163,9 @@ if ($run && !$error) {
             if (!$members || ($person && !in_array($person,$members))) {
                 continue;
             }
+            if ($personal && !array_intersect($chosen,$members)) {
+                continue;
+            }
             $title = $cm->name.($gid?' · '.groups_get_group_name($gid):'');
             $url = new moodle_url('/local/connectattendance/index.php',['id'=>$cmid]);
             try {
@@ -144,6 +175,9 @@ if ($run && !$error) {
                 continue;
             }
             foreach ($sessions as $key=>$s) {
+                if ($special && !$s['b']) {
+                    continue;
+                }
                 $day = persian_date::key($s['a']);
                 if ($day<$bounds['from'] || ($bounds['to'] && $day>$bounds['to']) ||
                         (!$allcounts && $s['b'] && $limit && $s['n']<=$limit)) {
@@ -184,6 +218,9 @@ if ($run && !$error) {
                     $warn('حضور معلم احراز نشد، دانش‌آموزان محاسبه نشدند');
                 }
                 foreach ($person ? [$person] : $members as $id) {
+                    if ($personal && !in_array($id,$chosen)) {
+                        continue;
+                    }
                     $u = $roster['users'][$id];
                     if ($role!=='all' && $u->kind!==$roles[$role]) {
                         continue;
@@ -194,31 +231,37 @@ if ($run && !$error) {
                         continue;
                     }
                     $r = lesson::grade($u->kind==='معلم',$window,$events[$login]??[],$w->timestart,$end,$limits,$breaks);
-                    if (!$r || ($mode==='absent' && $r['status']!==3) || ($mode==='late' && !$r['late']) ||
+                    if (!$r || ($mode==='absent' && $r['status']!==4) || ($mode==='late' && !$r['late']) ||
                             ($mode==='early' && ($live || !$r['early'])) || ($mode==='gap' && !$r['count']) ||
                             ($mode==='low' && !$r['status'])) {
                         continue;
                     }
                     $early = $live ? null : $r['early'];
+                    if ($special) {
+                        $records[$id][] = ['stamp'=>$s['a'],'course'=>$course->fullname,
+                            'late'=>$r['late']??0,'early'=>$early??0,'gap'=>$r['gap'],'status'=>$r['status'],
+                            'absence'=>$r['status']===4 ? $r['duration']-$r['seconds'] : 0];
+                        continue;
+                    }
                     $name = $u->firstname.' '.$u->lastname.' (#'.$id.')';
                     $rows[] = [$when,$course->fullname,$title,$u->kind,$name,$clock($r['start']),$clock($r['end']),
                         lca_duration($r['duration']),lca_duration($r['seconds']),lca_duration($r['late']),lca_duration($early),
                         $r['count'],round($r['percent'],2),$labels[$r['status']]];
                     $links[] = $link;
                     $times[] = $s['a'];
-                    $colors[] = ['BBF7D0','FED7AA','FECACA','991B1B'][$r['status']];
+                    $colors[] = \local_connectattendance\calculator::COLORS[$r['status']];
                     $bucket = $course->id.'-'.$u->kind;
                     $bycourse[$bucket] ??= [$course->fullname.' (#'.$course->id.')',$u->kind,[],0,0,0,0,0,0];
                     $bycourse[$bucket][2][$cmid.'-'.$key] = true;
                     $bycourse[$bucket][3]++;
-                    $bycourse[$bucket][4] += (int)($r['status']===3);
+                    $bycourse[$bucket][4] += (int)($r['status']===4);
                     $bycourse[$bucket][5] += (int)($r['late']>0);
                     $bycourse[$bucket][6] += (int)($early>0);
                     $bycourse[$bucket][7] += $r['seconds'];
                     $bycourse[$bucket][8] += $r['duration'];
                     $k = $id.'-'.$u->kind;
                     $totals[$k] ??= [$name,$u->kind,0,0,0,0,0,0,0];
-                    foreach ([1,(int)($r['status']===3),(int)($r['late']>0),$r['late']??0,$early??0,$r['duration'],$r['seconds']] as $n=>$value) {
+                    foreach ([1,(int)($r['status']===4),(int)($r['late']>0),$r['late']??0,$early??0,$r['duration'],$r['seconds']] as $n=>$value) {
                         $totals[$k][$n+2] += $value;
                     }
                 }
@@ -226,6 +269,10 @@ if ($run && !$error) {
         }
     }
     $api->close();
+}
+if ($special) {
+    require __DIR__.'/register_view.php';
+    return;
 }
 $summary = [];
 foreach ($totals as $line) {

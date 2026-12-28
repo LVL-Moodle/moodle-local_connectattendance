@@ -230,7 +230,7 @@ if ($run && !$error) {
                         $warn('شناسهٔ ورود مبهم است');
                         continue;
                     }
-                    $r = lesson::grade($u->kind==='معلم',$window,$events[$login]??[],$w->timestart,$end,$limits,$breaks);
+                    $r = lesson::grade($u->kind==='معلم',$window,$events[$login]??[],$w->timestart,$end,$limits,$breaks,$cfg,$live);
                     if (!$r || ($mode==='absent' && $r['status']!==4) || ($mode==='late' && !$r['late']) ||
                             ($mode==='early' && ($live || !$r['early'])) || ($mode==='gap' && !$r['count']) ||
                             ($mode==='low' && !$r['status'])) {

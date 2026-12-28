@@ -29,3 +29,14 @@ expect_lesson($window([])===null && lesson::grade(false,null,[],0,7200,$limits,[
 expect_lesson($window($events+['other'=>[[-60,7800]]])===[0,7200]);
 expect_lesson(lesson::grade(false,$w,[],0,7200,$limits,[])['status']===4);
 echo "Teacher and student windows passed\n";
+$grace = fn($events,$a=3,$b=3,$live=false)=>lesson::grade(false,[0,1200],$events,0,1200,$limits,[],
+    (object)['lategrace'=>$a,'earlygrace'=>$b],$live);
+$r = $grace([[180,1020]]);
+expect_lesson(!$r['late'] && !$r['early'] && $r['seconds']===1200 && $r['first']===180 && $r['last']===1020 && !$r['status']);
+$r = $grace([[181,1019]]);
+expect_lesson($r['late']===181 && $r['early']===181 && $r['seconds']===838);
+$r = $grace([[180,500],[530,1020]],3,0);
+expect_lesson($r['gap']===30 && $r['early']===180 && $r['seconds']===990);
+expect_lesson($grace([])['status']===4 && $grace([[180,1020]],3,3,true)['seconds']===1020);
+expect_lesson($grace([[180,1020]],0,3)['late']===180);
+echo "Grace period checks passed\n";

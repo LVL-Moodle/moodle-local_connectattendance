@@ -35,6 +35,11 @@ if ($hassiteconfig) {
         $settings->add(new admin_setting_heading($p.'/roles', 'دسترسی گزارش',
             'به‌صورت پیش‌فرض فقط مدیر سایت دسترسی دارد. برای هر نقش ابتدا مشاهده گزارش و سپس مجوزهای مورد نیاز را در '.
             html_writer::link(new moodle_url('/admin/roles/manage.php'), 'تعریف نقش‌ها').' با جستجوی local/connectattendance فعال کنید.'));
+        foreach (['lategrace'=>'تأخیر','earlygrace'=>'تعجیل'] as $key=>$label) {
+            $settings->add(new admin_setting_configselect("$p/$key", "نادیده گرفتن $label تا (دقیقه)",
+                "تا این حد، $label در گزارش معلمان و دانش‌آموزان صفر و زمان آن جزو حضور محسوب می‌شود. بالاتر از حد، کل زمان ثبت می‌شود. صفر یعنی بدون ارفاق.",
+                0, range(0,180)));
+        }
         foreach (['completepct'=>['حداقل درصد حضور کامل',90], 'acceptablepct'=>['حداقل درصد حضور قابل قبول',75],
                   'partialpct'=>['حداقل درصد حضور ناقص',50], 'insufficientpct'=>['حداقل درصد حضور ناکافی',30],
                   'days'=>['اعتبار کش ریز حضور به روز',30],

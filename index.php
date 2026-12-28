@@ -193,7 +193,7 @@ foreach ($sessions as $k=>$s) {
                 continue;
             }
             $r = \local_connectattendance\lesson::grade($user->kind==='معلم',$teaching,
-                $events[$login]??[],$start,$end,$limits,$breaks);
+                $events[$login]??[],$start,$end,$limits,$breaks,$cfg,!$s['b'] && $now <= $w->timeend);
             if (!$r) {
                 $missing[$k] = 'حضور معلم در ساعت رسمی احراز نشد. حضور و غیبت دانش‌آموزان محاسبه نشد.';
                 continue;

@@ -22,7 +22,8 @@ final class calculator {
         return $breaks;
     }
 
-    public static function evaluate(array $events, int $start, int $end, array $limits, array $breaks = []): array {
+    public static function evaluate(array $events, int $start, int $end, array $limits, array $breaks = [],
+            int $lategrace = 0, int $earlygrace = 0): array {
         if ($end <= $start || !($limits[0] <= 100 && $limits[0] > $limits[1] &&
                 $limits[1] > $limits[2] && $limits[2] > $limits[3] && $limits[3] > 0)) {
             throw new \InvalidArgumentException('ساعات یا حدود درصد نامعتبر است');
@@ -76,6 +77,15 @@ final class calculator {
             $cursor = $resume;
         }
         $early = $last === null ? null : $duration-$lastoffset;
+        // Grace affects grades only. Preserve actual timestamps and internal gaps.
+        if ($late !== null && $late <= $lategrace * 60) {
+            $seconds += $late;
+            $late = 0;
+        }
+        if ($early !== null && $early <= $earlygrace * 60) {
+            $seconds += $early;
+            $early = 0;
+        }
         $percent = 100*$seconds/$duration;
         $status = 0;
         foreach ($limits as $limit) {

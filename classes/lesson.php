@@ -23,7 +23,7 @@ final class lesson {
     }
 
     public static function grade(bool $teacher, ?array $window, array $events, int $start, int $end,
-            array $limits, array $breaks): ?array {
+            array $limits, array $breaks, ?object $cfg = null, bool $live = false): ?array {
         if (!$teacher) {
             if (!$window) {
                 return null;
@@ -31,6 +31,7 @@ final class lesson {
             [$start,$end] = $window;
             $breaks = array_values(array_filter($breaks,fn($b)=>$b[0] >= $start && $b[1] <= $end));
         }
-        return calculator::evaluate($events,$start,$end,$limits,$breaks) + compact('start','end');
+        return calculator::evaluate($events,$start,$end,$limits,$breaks,
+            (int)($cfg->lategrace ?? 0),$live ? 0 : (int)($cfg->earlygrace ?? 0)) + compact('start','end');
     }
 }

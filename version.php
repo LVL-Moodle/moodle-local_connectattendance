@@ -1,10 +1,10 @@
 <?php
 defined('MOODLE_INTERNAL') || die();
 $plugin->component = 'local_connectattendance';
-$plugin->version = 2026122310;
+$plugin->version = 2026122311;
 $plugin->requires = 2025041400;
 $plugin->dependencies = ['mod_adobeconnect' => ANY_VERSION];
-$plugin->release = '0.7.0-beta';
+$plugin->release = '0.7.1-beta';
 $plugin->maturity = MATURITY_BETA;
 
 

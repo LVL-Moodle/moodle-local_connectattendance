@@ -62,10 +62,9 @@ final class register_book {
         foreach ($data as $i=>$row) {
             $n = $start+1+$i;
             self::row($sheet,$n,$row);
-            $sheet->getStyle("A$n:$last$n")->getFill()->setFillType('solid')->getStartColor()->setRGB($i%2?'E2EFDA':'FFFFFF');
         }
         $table = new Table("A$start:$last$end",$name);
-        $table->getStyle()->setTheme('TableStyleLight1')->setShowRowStripes(false);
+        $table->getStyle()->setTheme('TableStyleLight14')->setShowRowStripes(true);
         $sheet->addTable($table);
         $sheet->freezePane('B'.($start+1));
         $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd(1,$start);
@@ -139,10 +138,12 @@ final class register_book {
                     if ($a>4) {
                         if ($i) {
                             foreach (self::LEVELS as $level) {
-                                $headers[] = $level.($a===5?' (تعداد)':' (%)');
+                                $headers[] = $level.($a===5?'':"\u{200B}");
                             }
                         } else {
-                            array_push($headers,'تعداد '.$title,'درصد '.$title,'دقیقه '.$title);
+                            // Excel tables require distinct column names even under grouped headings.
+                            $suffix = str_repeat("\u{200B}",intdiv($a-5,3));
+                            array_push($headers,'تعداد'.$suffix,'درصد'.$suffix,'دقیقه'.$suffix);
                         }
                     }
                 }

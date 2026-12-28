@@ -26,14 +26,14 @@ if ($hassiteconfig) {
     }
     if ($ADMIN->fulltree) {
         $settings->add(new admin_setting_configselect($p.'/positionfield','فیلد کلاس دانش‌آموز',
-            'در حالت خودکار از موقعیت فرد یا موقعیت استفاده می‌شود.',0,
-            [0=>'تشخیص خودکار']+$DB->get_records_menu('user_info_field',[],'name','id,name')));
+            'در حالت خودکار ابتدا موقعیت استاندارد مودل (department) و در صورت خالی بودن، فیلد سفارشی موقعیت فرد یا موقعیت خوانده می‌شود.',0,
+            [0=>'تشخیص خودکار',-1=>'موقعیت استاندارد مودل (department)']+$DB->get_records_menu('user_info_field',[],'name','id,name')));
         $settings->add(new admin_setting_configtext($p.'/participantlimit',
             'حد نصاب شرکت‌کنندگان جلسات پایان‌یافته',
             'فقط جلسات پایان‌یافته با تعداد بیشتر از این عدد نمایش داده می‌شوند. مثلاً با عدد ۵، جلسات ۶ نفره و بیشتر دیده می‌شوند. صفر محدودیت را برمی‌دارد. جلسات زنده همیشه از این شرط معاف‌اند.',
             5, PARAM_INT, 6));
         $settings->add(new admin_setting_heading($p.'/roles', 'دسترسی گزارش',
-            'به‌صورت پیش‌فرض فقط مدیر سایت دسترسی دارد. برای هر نقش ابتدا مشاهده گزارش و سپس مجوزهای مورد نیاز را در '.
+            'معلمان و مدیران به‌صورت پیش‌فرض گزارش کلاس را می‌بینند. دسترسی گزارش تجمیعی و ویرایش ساعت جداست. برای هر نقش ابتدا مشاهده گزارش و سپس مجوزهای مورد نیاز را در '.
             html_writer::link(new moodle_url('/admin/roles/manage.php'), 'تعریف نقش‌ها').' با جستجوی local/connectattendance فعال کنید.'));
         foreach (['lategrace'=>'تأخیر','earlygrace'=>'تعجیل'] as $key=>$label) {
             $settings->add(new admin_setting_configselect("$p/$key", "نادیده گرفتن $label تا (دقیقه)",

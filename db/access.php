@@ -8,6 +8,7 @@ foreach (['view', 'individual', 'edit', 'export', 'refresh'] as $name) {
         'captype' => in_array($name, ['edit', 'refresh']) ? 'write' : 'read',
         'contextlevel' => CONTEXT_MODULE,
         'riskbitmask' => RISK_PERSONAL,
-        'archetypes' => [],
+        'archetypes' => in_array($name,['view','individual','export'],true)
+            ? ['teacher'=>CAP_ALLOW,'editingteacher'=>CAP_ALLOW,'manager'=>CAP_ALLOW] : [],
     ];
 }

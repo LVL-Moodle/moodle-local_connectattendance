@@ -16,7 +16,7 @@ $personal = $special === 'student';
 $base = '/local/connectattendance/'.($special ?: 'panel').'.php';
 $heading = $personal ? 'جزئیات مشکلات حضور دانش‌آموزان' : ($special ? 'سیاههٔ حضور و کیفیت حضور دانش‌آموزان' : 'گزارش تجمیعی حضور و غیاب');
 $chosen = $personal && !optional_param('reload',0,PARAM_BOOL) ? array_unique(optional_param_array('pupils',[],PARAM_INT)) : [];
-$pupils = $records = [];
+$departments = $pupils = $records = [];
 $category = optional_param('category',0,PARAM_INT);
 $selected = array_unique(optional_param_array('courses',[],PARAM_INT));
 $person = optional_param('reload',0,PARAM_BOOL) ? 0 : optional_param('person',0,PARAM_INT);
@@ -101,6 +101,10 @@ foreach ($DB->get_records_sql($sql,$args) as $course) {
                 foreach ($room['members'] as $member) {
                     $pupil = $roster['users'][$member];
                     if ($pupil->kind==='دانش‌آموز') {
+                        if (!in_array('department',explode(',', $CFG->hiddenuserfields ?? ''),true)
+                                || has_capability('moodle/course:viewhiddenuserfields',$ctx)) {
+                            $departments[$member] = trim($pupil->department ?? '');
+                        }
                         $pupils[$member] = $pupil->lastname.' '.$pupil->firstname;
                     }
                 }
@@ -227,7 +231,7 @@ if ($run && !$error) {
                     }
                     $login = $roster['logins'][$id];
                     if (!$login || $roster['duplicates'][$login]!==1) {
-                        $warn('شناسهٔ ورود مبهم است');
+                        $warn('شناسهٔ ورود مبهم است'.($special ? ' · '.$pupils[$id] : ''));
                         continue;
                     }
                     $r = lesson::grade($u->kind==='معلم',$window,$events[$login]??[],$w->timestart,$end,$limits,$breaks,$cfg,$live);
@@ -238,7 +242,7 @@ if ($run && !$error) {
                     }
                     $early = $live ? null : $r['early'];
                     if ($special) {
-                        $records[$id][] = ['stamp'=>$s['a'],'course'=>$course->fullname,
+                        $records[$id][] = ['room'=>$title,'stamp'=>$s['a'],'course'=>$course->fullname,
                             'late'=>$r['late']??0,'early'=>$early??0,'gap'=>$r['gap'],'status'=>$r['status'],
                             'absence'=>$r['status']===4 ? $r['duration']-$r['seconds'] : 0];
                         continue;

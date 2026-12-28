@@ -21,8 +21,8 @@ if ($export && !$error) {
         if ($personal ? !in_array($id,$chosen) : !isset($records[$id])) {
             continue;
         }
-        $class = '—';
-        if ($profileid) {
+        $class = empty($cfg->positionfield) || $profileid === -1 ? ($departments[$id] ?? '') : '';
+        if ($class === '' && $profileid > 0) {
             foreach (profile_get_user_fields_with_data($id) as $custom) {
                 if ($custom->field->id == $profileid && $custom->is_visible() && $custom->data !== null) {
                     $class = trim(html_entity_decode(strip_tags($custom->display_data()),ENT_QUOTES,'UTF-8')) ?: '—';
@@ -30,7 +30,7 @@ if ($export && !$error) {
                 }
             }
         }
-        $students[$id] = [$name,$class];
+        $students[$id] = [$name,$class === '' ? '—' : $class];
     }
     if ($students) {
         $period = fn($value)=>str_replace(range(0,9),['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'],
@@ -46,9 +46,6 @@ echo $OUTPUT->header();
 echo '<section class="lca" dir="rtl"><h2>'.$heading.'</h2>';
 echo '<form class="lca-fields" method="get"><label>شاخه یا سال تحصیلی'.
     html_writer::select($branches,'category',$category,false).'</label><button class="btn btn-outline-primary">باز کردن شاخه</button></form>';
-if (!$profileid) {
-    echo $OUTPUT->notification('فیلد موقعیت پیدا نشد. ستون کلاس با خط تیره نمایش داده می‌شود. مدیر می‌تواند فیلد را در تنظیمات افزونه انتخاب کند.','warning');
-}
 if ($error) {
     echo $OUTPUT->notification($error,'warning');
 }
@@ -89,10 +86,26 @@ if (!$activities) {
     }
     echo '<p style="width:100%">فقط جلسات پایان‌یافته با ساعت رسمی و حضور تأییدشدهٔ معلم محاسبه می‌شوند.</p>';
     echo '<button class="btn btn-outline-primary" name="run" value="1">بررسی پیش از دانلود</button>
-        <button class="btn btn-primary" name="xlsx" value="1">'.($personal?'دانلود اکسل · یک شیت برای هر دانش‌آموز':'دانلود اکسل دو شیتی').'</button></form>';
+        <button class="btn btn-primary" name="xlsx" value="1">'.($personal?'دانلود اکسل · یک شیت برای هر دانش‌آموز':'دانلود فایل اکسل').'</button></form>';
 }
 if ($run && !$error) {
     echo '<p>'.count($records).' دانش‌آموز با جلسهٔ معتبر · '.array_sum(array_map('count',$records)).' نفرجلسه</p>';
+    if ($records) {
+        echo '<details><summary>بررسی تعداد جلسات هر دانش‌آموز</summary><p>غیبت هم یک جلسه محسوب می‌شود. فهرست بر اساس عضویت فعلی در درس‌ها و گروه‌های مجاز است.</p>';
+        foreach ($pupils as $id=>$name) {
+            if ($personal && !in_array($id,$chosen)) {
+                continue;
+            }
+            $list = $records[$id] ?? [];
+            echo '<details><summary>'.s($name).' · '.count($list).' جلسه</summary><ol>';
+            usort($list,fn($a,$b)=>$a['stamp']<=>$b['stamp']);
+            foreach ($list as $item) {
+                echo '<li>'.s($date($item['stamp']).' · '.$clock($item['stamp']).' · '.$item['course'].' · '.$item['room']).'</li>';
+            }
+            echo '</ol></details>';
+        }
+        echo '</details>';
+    }
     foreach ($issues as [$course,$room,$when,$warning,$link]) {
         echo html_writer::div(html_writer::link($link,s($course.' · '.$room.' · '.$when)).' — '.s($warning),'alert alert-warning');
     }

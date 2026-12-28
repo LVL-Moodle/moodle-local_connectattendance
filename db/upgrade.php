@@ -21,5 +21,10 @@ function xmldb_local_connectattendance_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true,2026122306,'local','connectattendance');
     }
+    if ($oldversion < 2026122312) {
+        require_once(__DIR__.'/install.php');
+        local_connectattendance_staff_defaults();
+        upgrade_plugin_savepoint(true,2026122312,'local','connectattendance');
+    }
     return true;
 }

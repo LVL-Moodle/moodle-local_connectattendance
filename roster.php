@@ -4,7 +4,7 @@ defined('MOODLE_INTERNAL') || die();
 function lca_roster($cm,$course,$ctx) {
     global $DB;
     $activityrooms = [];
-    $users = get_enrolled_users($ctx,'',0,'u.id,u.firstname,u.lastname,u.username,u.email','u.lastname,u.firstname',0,0,true);
+    $users = get_enrolled_users($ctx,'',0,'u.id,u.firstname,u.lastname,u.username,u.email,u.department','u.lastname,u.firstname',0,0,true);
     $eligible = (new core_availability\info_module($cm))->filter_user_list($users);
     $teachers = [];
     foreach (['editingteacher','teacher'] as $type) {

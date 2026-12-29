@@ -10,6 +10,8 @@ if ($hassiteconfig) {
         $ADMIN->add('localplugins',new admin_externalpage($p.'_'.$path,$title,new moodle_url('/local/connectattendance/'.$path.'.php')));
     }
     if (is_siteadmin()) {
+        $reviewurl = new moodle_url('/local/connectattendance/review.php');
+        $ADMIN->add('localplugins',new admin_externalpage('local_connectattendance_review','بازبینی تمام ساعت‌های رسمی',$reviewurl));
         $updateurl = new moodle_url('/local/connectattendance/updates.php');
         $ADMIN->add('localplugins', new admin_externalpage('local_connectattendance_updates',
             'به‌روزرسانی گزارش حضور و غیاب', $updateurl));
@@ -35,6 +37,18 @@ if ($hassiteconfig) {
         $settings->add(new admin_setting_heading($p.'/roles', 'دسترسی گزارش',
             'معلمان و مدیران به‌صورت پیش‌فرض گزارش کلاس را می‌بینند. دسترسی گزارش تجمیعی و ویرایش ساعت جداست. برای هر نقش ابتدا مشاهده گزارش و سپس مجوزهای مورد نیاز را در '.
             html_writer::link(new moodle_url('/admin/roles/manage.php'), 'تعریف نقش‌ها').' با جستجوی local/connectattendance فعال کنید.'));
+        $settings->add(new admin_setting_configcheckbox($p.'/autohours','تعیین ساعت رسمی توسط سیستم',
+            'برای هر جلسه پایان‌یافته بدون ساعت رسمی، سیستم همه هفته‌های قبل و بعد در همان روز هفته، فعالیت و اتاق را بررسی می‌کند. '.
+            'شروع و پایان واقعی باید هر دو با یک برنامه در محدوده مجاز باشند. ساعت رسمی و زنگ‌های تفریح نزدیک‌ترین برنامه کپی می‌شوند. '.
+            'ذخیره دستی، جلسه‌های قبلی را هم بررسی می‌کند. خاموش کردن این گزینه ثبت‌های قبلی را تغییر نمی‌دهد.',1));
+        $settings->add(new admin_setting_configtext($p.'/hourmargin','اختلاف مجاز شروع و پایان (± دقیقه)',
+            'برای نمونه با ۲۰ دقیقه، شروع رسمی ۰۹:۱۵ از ۰۸:۵۵ تا ۰۹:۳۵ پذیرفته می‌شود. همین حد برای پایان نیز جداگانه اعمال می‌شود. '.
+            'صفر یعنی تطابق دقیق. گرد کردن به ربع ساعت فقط برای پیشنهاد دستی است.',15,'/^[0-9]{1,4}$/',5));
+        if (is_siteadmin()) {
+            $settings->add(new admin_setting_heading($p.'/review','بازبینی ساعت‌های رسمی',
+                'ابتدا تغییرات تنظیمات را ذخیره کنید. بازبینی فقط روی جلسات بدون ساعت و ثبت‌های سیستمی انجام می‌شود. '.
+                html_writer::link($reviewurl,'بازبینی تمام ساعت‌های رسمی',['class'=>'btn btn-outline-primary'])));
+        }
         foreach (['lategrace'=>'تأخیر','earlygrace'=>'تعجیل'] as $key=>$label) {
             $settings->add(new admin_setting_configselect("$p/$key", "نادیده گرفتن $label تا (دقیقه)",
                 "تا این حد، $label در گزارش معلمان و دانش‌آموزان صفر و زمان آن جزو حضور محسوب می‌شود. بالاتر از حد، کل زمان ثبت می‌شود. صفر یعنی بدون ارفاق.",

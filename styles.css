@@ -91,3 +91,7 @@
 .lca-prior,.lca-pauses,.lca-hours-error { width:100%; }
 .lca-hours-error { color:#b62421; }
 .lca-dark .lca-hours-error { color:#ffaaa4; }
+.lca-clock { display:inline-flex; align-items:center; gap:.15rem; width:max-content; padding:.2rem .35rem; border:1px solid var(--lca-edge); border-radius:.5rem; background:var(--lca-panel); color:var(--lca-ink); font-variant-numeric:tabular-nums; }
+.lca .lca-fields .lca-clock input { text-align:center; width:2.6rem; min-height:2.05rem; padding:0; border:none; box-shadow:none; }
+.lca-clock:focus-within { outline:2px solid #528ae0; }
+.lca .lca-fields .lca-clock input:focus { background:#397fe325!important; outline:none; }

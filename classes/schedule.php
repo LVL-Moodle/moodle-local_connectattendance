@@ -20,8 +20,17 @@ final class schedule {
         return $base + intdiv($t-$base+450,900)*900;
     }
 
-    public static function suggest(array $target, array $windows, array $sessions, bool $single): ?object {
+    public static function enabled(): bool {
+        $setting = get_config('local_connectattendance','autohours');
+        return $setting===false || (bool)$setting;
+    }
+
+    // Both endpoints must belong to the same saved window. Compare in Tehran wall time.
+    public static function suggest(array $target, array $windows, array $sessions, bool $single,
+            ?int $minutes=null): ?object {
         $day = self::local($target['a']);
+        $weekday = $day->format('N');
+        $midnight = $day->setTime(0,0);
         $best = $rank = null;
         foreach ($windows as $w) {
             $room = ($w->roomscoid ?? 0) ?: ($sessions[$w->sessionkey]['sco'] ?? ($single ? $target['sco'] : null));
@@ -29,13 +38,19 @@ final class schedule {
                 continue;
             }
             $start = self::local($w->timestart);
-            if ($start->format('N') !== $day->format('N') || $start->format('Ymd') >= $day->format('Ymd')) {
+            if ($start->format('N') !== $weekday || $start->format('Ymd') === $day->format('Ymd')) {
                 continue;
             }
-            $a = self::read($target['a'],$start->format('H:i:s'));
-            $b = self::read($target['a'],self::local($w->timeend)->format('H:i:s'));
-            $score = [-(int)$start->format('Ymd'),abs($a-self::rounded($target['a'])),
-                $target['b'] ? abs($b-self::rounded($target['b'])) : 0,-(int)$w->id];
+            $a = self::shift($target['a'],$w->timestart);
+            $b = self::shift($target['a'],$w->timeend);
+            $da = abs($a-$target['a']);
+            $db = $target['b'] ? abs($b-$target['b']) : 0;
+            if ($minutes!==null && (!$target['b'] || $target['b']<=$target['a'] || $a>=$b ||
+                    $a>=$target['b'] || $b<=$target['a'] || max($da,$db)>$minutes*60)) {
+                continue;
+            }
+            $score = [max($da,$db),$da+$db,(int)(isset($w->registeredby) && !$w->registeredby),
+                abs($start->setTime(0,0)->getTimestamp()-$midnight->getTimestamp()),(int)($start>$day),-(int)$w->id];
             if ($rank===null || $score<$rank) {
                 $best = $w;
                 $rank = $score;
@@ -44,12 +59,30 @@ final class schedule {
         return $best;
     }
 
+    private static function shift(int $date,int $stamp): int {
+        $time = self::local($stamp);
+        return self::local($date)->setTime((int)$time->format('H'),(int)$time->format('i'),(int)$time->format('s'))->getTimestamp();
+    }
+
+    public static function matching(array $s,array $windows,array $sessions,bool $single,int $minutes): ?object {
+        $prior = self::suggest($s,$windows,$sessions,$single,$minutes);
+        if (!$prior) {
+            return null;
+        }
+        $shift = fn($t)=>self::shift($s['a'],$t);
+        $breaks = [];
+        foreach (json_decode($prior->breaktimes??'[]',true) as [$p,$r]) {
+            $breaks[] = [$shift($p),$shift($r)];
+        }
+        return (object)['timestart'=>$shift($prior->timestart),'timeend'=>$shift($prior->timeend),
+            'breaktimes'=>json_encode($breaks)];
+    }
+
     public static function plan(array $s, ?object $prior): object {
         $midnight = self::local($s['a'])->setTime(0,0);
         $next = $midnight->modify('+1 day')->getTimestamp();
         $a = self::rounded($s['a']);
         $b = $s['b'] ? self::rounded($s['b']) : $a+3600;
-        $valid = $b>$a && $b<$next && $s['b'] && $s['b']>$s['a'];
         if ($a >= $next || ($s['b'] && $a >= $s['b'])) {
             $a = $s['a'];
         }
@@ -57,20 +90,23 @@ final class schedule {
             $b = min($next-1,$s['b'] ?: $a+3600);
         }
         $breaks = [];
-        $same = false;
         if ($prior) {
             $shift = fn($t)=>self::read($s['a'],self::local($t)->format('H:i:s'));
-            $same = $valid && $shift($prior->timestart)===$a && $shift($prior->timeend)===$b;
             foreach (json_decode($prior->breaktimes??'[]',true) as [$p,$r]) {
                 if ($shift($p)>$a && $shift($r)<$b) {
                     $breaks[] = [$shift($p),$shift($r)];
                 }
             }
         }
-        return (object)['timestart'=>$a,'timeend'=>$b,'breaktimes'=>json_encode($breaks),'match'=>$same];
+        return (object)['timestart'=>$a,'timeend'=>$b,'breaktimes'=>json_encode($breaks)];
     }
 
-    public static function store(object $record, bool $replace): object {
+    public static function margin(): int {
+        $value = get_config('local_connectattendance','hourmargin');
+        return $value===false ? 15 : max(0,(int)$value);
+    }
+
+    public static function store(object $record, bool $replace, bool $review=false): object {
         global $DB;
         $factory = \core\lock\lock_config::get_lock_factory('local_connectattendance');
         $lock = $factory->get_lock($record->cmid.'_'.$record->sessionkey,5);
@@ -79,7 +115,7 @@ final class schedule {
         }
         try {
             $old = $DB->get_record('local_connectattendance',['cmid'=>$record->cmid,'sessionkey'=>$record->sessionkey]);
-            if ($old && !$replace) {
+            if ($old && (!$replace || ($review && (!isset($old->registeredby) || (int)$old->registeredby!==0)))) {
                 return $old;
             }
             if ($old) {
@@ -95,18 +131,13 @@ final class schedule {
     }
 
     public static function automatic(int $cmid,string $key,array $s,array $windows,array $sessions,bool $single): ?object {
-        if (!$s['b'] || $s['b']>time()) {
+        if (!$s['b'] || $s['b']>time() || !$windows || !self::enabled()) {
             return null;
         }
-        $prior = self::suggest($s,$windows,$sessions,$single);
-        if (!$prior) {
+        $plan = self::matching($s,$windows,$sessions,$single,self::margin());
+        if (!$plan) {
             return null;
         }
-        $plan = self::plan($s,$prior);
-        if (!$plan->match) {
-            return null;
-        }
-        unset($plan->match);
         $plan->cmid = $cmid;
         $plan->sessionkey = $key;
         $plan->roomscoid = $s['sco'];

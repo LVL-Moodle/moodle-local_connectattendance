@@ -7,11 +7,14 @@ use local_connectattendance\source;
 
 final class approve_hours extends \core\task\scheduled_task {
     public function get_name() {
-        return 'تطبیق ساعت جلسات پایان‌یافته با آخرین روز مشابه';
+        return 'تطبیق ساعت جلسات پایان‌یافته با همه هفته‌های هم‌روز';
     }
 
     public function execute() {
         global $DB,$CFG;
+        if (!schedule::enabled()) {
+            return;
+        }
         require_once($CFG->dirroot.'/mod/adobeconnect/locallib.php');
         require_once($CFG->dirroot.'/mod/adobeconnect/connect_class.php');
         require_once($CFG->dirroot.'/mod/adobeconnect/connect_class_dom.php');

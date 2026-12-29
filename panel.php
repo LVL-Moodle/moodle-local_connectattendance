@@ -66,7 +66,7 @@ $PAGE->set_url($base,$initial ? [] : ['category'=>$category]);
 $PAGE->set_context(context_coursecat::instance($category));
 $PAGE->set_title($heading);
 $PAGE->set_heading('گزارش تجمیعی Adobe Connect');
-$PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122320]));
+$PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122321]));
 
 if ($initial) {
     $category = 0;

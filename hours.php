@@ -20,8 +20,8 @@ function lca_hours_form($url,$s,$w,$prior,$modal=false) {
         $fmt = new IntlDateFormatter('fa_IR@calendar=persian',0,0,$tz,IntlDateFormatter::TRADITIONAL,'EEEE d MMMM yyyy');
         $clock = fn($time)=>(new DateTimeImmutable('@'.$time))->setTimezone($tz)->format('H:i:s');
         $times = array_map($clock,array_merge([$prior->timestart,$prior->timeend],array_merge(...json_decode($prior->breaktimes??'[]',true))));
-        $html .= '<div class="lca-prior">آخرین ساعت ثبت‌شده · '.$fmt->format($prior->timestart).' · '.
-            $times[0].' تا '.$times[1].'<button type="button" class="btn btn-link" data-prior="'.s(json_encode($times)).'">استفاده از ساعت و زنگ‌های قبلی</button></div>';
+        $html .= '<div class="lca-prior">نزدیک‌ترین برنامهٔ ثبت‌شده · '.$fmt->format($prior->timestart).' · '.
+            $times[0].' تا '.$times[1].'<button type="button" class="btn btn-link" data-prior="'.s(json_encode($times)).'">استفاده از این ساعت و زنگ‌ها</button></div>';
     }
     $html .= '<div class="lca-pauses">';
     foreach ($breaks ?: [[null,null]] as [$p,$r]) {
@@ -61,4 +61,5 @@ function lca_save_hours($cmid,$key,$s,$inline) {
     if (schedule::store($record,!$inline)!==$record) {
         throw new InvalidArgumentException('ساعت این جلسه قبلاً ثبت شده است. پیش‌نمایش را تازه کنید.');
     }
+    return $record;
 }

@@ -59,7 +59,7 @@ if ($export && ($key || $uid)) {
     lca_export([['حضور',$head,$body],['اتصال‌ها',['تاریخ','نام کاربری','ورود','خروج','مدت خام'],$details],
         ['خلاصه',['وضعیت در نتایج فیلترشده','تعداد یا توضیح'],$summary]],$colors,$filename);
 }
-$PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122320]));
+$PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122321]));
 echo $OUTPUT->header();
 if ($key && isset($sessions[$key]) && !$sessions[$key]['b'] && !$save) {
     $target = json_encode($url()->out(false), JSON_HEX_TAG | JSON_HEX_AMP);

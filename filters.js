@@ -63,13 +63,80 @@
         for (const editor of root.querySelectorAll('.lca-hours')) {
             const breaks = editor.querySelector('.lca-pauses');
             const template = breaks.firstElementChild.cloneNode(true);
+            const digits = value => value.replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16);
+            const segments = () => [...editor.querySelectorAll('.lca-clock input')];
+            const clock = raw => {
+                const required = raw.required;
+                const label = raw.parentNode.textContent.trim();
+                const box = document.createElement('span');
+                box.dir = 'ltr';
+                box.className = 'lca-clock';
+                raw.required = false;
+                raw.type = 'hidden';
+                raw.after(box);
+                const pair = ['ساعت','دقیقه'].map((unit,index) => {
+                    const part = document.createElement('input');
+                    part.type = 'text';
+                    part.inputMode = 'numeric';
+                    part.autocomplete = 'off';
+                    part.placeholder = 'ــ';
+                    part.required = required;
+                    part.setAttribute('aria-label',unit+' '+label);
+                    if (index) box.append(':');
+                    box.append(part);
+                    part.addEventListener('focus',()=>part.select());
+                    part.addEventListener('click',()=>part.select());
+                    part.addEventListener('keydown',event => {
+                        if (event.key==='Backspace' && !part.value) {
+                            event.preventDefault();
+                            const all = segments();
+                            all[all.indexOf(part)-1]?.focus();
+                        }
+                    });
+                    part.addEventListener('beforeinput',event => {
+                        if (event.data && !/^\d+$/.test(digits(event.data))) event.preventDefault();
+                    });
+                    part.addEventListener('input',()=>{
+                        const value = digits(part.value).replace(/[^0-9]/g,'').slice(0,2);
+                        part.value = value;
+                        const valid = +value <= (index ? 59 : 23);
+                        part.setCustomValidity(valid ? '' : index ? 'دقیقه بین ۰۰ و ۵۹ است.' : 'ساعت بین ۰۰ و ۲۳ است.');
+                        for (const el of pair) el.required = required || pair.some(x=>x.value!=='');
+                        raw.value = pair.every(x=>x.value) ? pair.map(x=>x.value.padStart(2,'0')).join(':') : '';
+                        if (!valid || value.length===2) {
+                            const all = segments();
+                            const next = all[all.indexOf(part)+1];
+                            if (!valid || !next) part.select();
+                            else next.focus();
+                        }
+                    });
+                    part.addEventListener('blur',()=>{
+                        if (part.value.length===1) part.value = part.value.padStart(2,'0');
+                    });
+                    return part;
+                });
+                raw.setClock = value => {
+                    raw.value = value;
+                    const values = value.split(':');
+                    pair.forEach((el,i)=>{
+                        el.value = values[i] || '';
+                        el.required = required || !!value;
+                        el.setCustomValidity('');
+                    });
+                };
+                raw.setClock(raw.value);
+                return pair[0];
+            };
+            editor.querySelectorAll('.lca-hour').forEach(clock);
             const add = (a='', b='') => {
                 const item = template.cloneNode(true);
                 const inputs = item.querySelectorAll('input');
                 inputs[0].value = a;
                 inputs[1].value = b;
                 breaks.append(item);
-                return inputs[0];
+                const first = clock(inputs[0]);
+                clock(inputs[1]);
+                return first;
             };
             editor.querySelector('.lca-add').onclick = () => add().focus();
             breaks.onclick = event => {
@@ -81,8 +148,8 @@
             const prior = editor.querySelector('[data-prior]');
             if (prior) prior.onclick = () => {
                 const times = JSON.parse(prior.dataset.prior);
-                editor.elements.start.value = times[0];
-                editor.elements.end.value = times[1];
+                editor.elements.start.setClock(times[0]);
+                editor.elements.end.setClock(times[1]);
                 breaks.replaceChildren();
                 for (let i=2;i<times.length;i+=2) add(times[i],times[i+1]);
                 editor.dispatchEvent(new Event('input',{bubbles:true}));

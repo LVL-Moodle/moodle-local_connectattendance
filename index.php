@@ -108,7 +108,18 @@ if ($save && data_submitted()) {
         if (!isset($sessions[$key])) {
             throw new InvalidArgumentException('جلسه در دسترس نیست.');
         }
-        lca_save_hours($id,$key,$sessions[$key],$inline);
+        $approved = lca_save_hours($id,$key,$sessions[$key],$inline);
+        if (\local_connectattendance\schedule::enabled()) {
+            $windows[$approved->id] = $approved;
+            foreach ($sessions as $otherkey=>$other) {
+                if ($key===$otherkey || isset($hours[$otherkey]) || $other['sco']!==$sessions[$key]['sco'] ||
+                        (new DateTimeImmutable('@'.$other['a']))->setTimezone($tz)->format('N') !==
+                        (new DateTimeImmutable('@'.$approved->timestart))->setTimezone($tz)->format('N')) {
+                    continue;
+                }
+                \local_connectattendance\schedule::automatic($id,$otherkey,$other,$windows,$sessions,count($rooms)===1);
+            }
+        }
     } catch (InvalidArgumentException $e) {
         $problem = $e->getMessage();
     }

@@ -133,17 +133,17 @@ final class register_book {
                 $end = max(6,5+count($data));
                 self::base($sheet,'گزارش جزئیات حضور مشکل‌دار در کلاس‌های غیر حضوری',$period,'E',$end+2);
                 $classlabel = $class === '—' || preg_match('/^کلاس(?:\s|$)/u',$class) ? $class : 'کلاس '.$class;
-                self::row($sheet,3,[null,$name,null,$classlabel]);
+                $sheet->mergeCells('A3:C3')->mergeCells('D3:E3');
+                self::row($sheet,3,['نام دانش آموز: '.$name,null,null,$classlabel]);
                 $sheet->getRowDimension(3)->setRowHeight(18);
                 $sheet->getRowDimension(4)->setRowHeight(12);
-                foreach (['B3','D3'] as $block) {
+                foreach (['A1:E1','A3:C3','D3:E3'] as $block) {
                     $style = $sheet->getStyle($block);
-                    $style->getFill()->setFillType('solid')->getStartColor()->setRGB('C6E0B4');
-                    $style->getBorders()->getOutline()->setBorderStyle('thin');
+                    $style->getFill()->setFillType('solid')->getStartColor()->setRGB('DAF2D0');
                     $style->getAlignment()->setWrapText(false)->setShrinkToFit(true);
                 }
                 $sheet->getStyle('A5:E5')->getFill()->setFillType('solid')->getStartColor()->setRGB('A9D08E');
-                self::table($sheet,'Issues_'.$id,['ردیف','تاریخ مشکل','نوع مشکل','نام درس','مدت زمان (دقیقه)'],5,$data,[9.33203125,30,15,34,22.109375]);
+                self::table($sheet,'Issues_'.$id,['ردیف','تاریخ','نوع مشکل','نام درس','مدت زمان (دقیقه)'],5,$data,[6.44140625,30,15,27.88671875,22.109375]);
                 $sheet->getStyle("E6:E$end")->getNumberFormat()->setFormatCode('0');
                 foreach ($data as $index=>$row) {
                     $font = $sheet->getStyle('C'.($index+6))->getFont()->setBold(true);

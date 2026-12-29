@@ -77,18 +77,21 @@ if (!$activities) {
     if ($personal) {
         echo '<fieldset style="width:100%"><legend>انتخاب یک یا چند دانش‌آموز</legend>
             <input id="lca-search" type="search" placeholder="جستجو در دانش‌آموزان" aria-label="جستجوی دانش‌آموز">
-            <div id="lca-pupils" style="max-height:17rem;overflow:auto">';
+            <span id="lca-count" aria-live="polite"></span>
+            <div id="lca-pupils">';
+        $familycounts = array_count_values(array_column($studentnames,1));
         foreach ($pupils as $id=>$name) {
-            echo '<label style="display:flex;align-items:center"><input type="checkbox" name="pupils[]" value="'.$id.'"'.
-                (in_array($id,$chosen)?' checked':'').'>'.s($people[$id]).'</label>';
+            [$first,$last] = $studentnames[$id];
+            $image = new \core\output\user_picture($avatars[$id]);
+            $image->size = 100;
+            $label = s($people[$id]);
+            echo '<label class="lca-person" title="'.$label.'"><input type="checkbox" name="pupils[]" value="'.$id.
+                '" aria-label="'.$label.'"'.(in_array($id,$chosen)?' checked':'').'><span>'.
+                '<img loading="lazy" width="72" height="72" alt="" src="'.s($image->get_url($PAGE)->out(false)).'">'.
+                '<b>'.s($last ?: $first).'</b>'.($last && $familycounts[$last]>1 ? '<small>'.s($first).'</small>' : '').
+                '</span></label>';
         }
         echo '</div></fieldset>';
-        $PAGE->requires->js_init_code("document.getElementById('lca-search').oninput=function(){
-            var q=this.value.trim().toLowerCase();
-            document.querySelectorAll('#lca-pupils label').forEach(function(el){
-                el.style.display=el.textContent.toLowerCase().includes(q)?'flex':'none';
-            });
-        };");
     }
     echo '<p style="width:100%">فقط جلسات پایان‌یافته با ساعت رسمی و حضور تأییدشدهٔ معلم محاسبه می‌شوند.</p>';
     echo '<div id="lca-date-alert" role="alert" class="alert alert-warning w-100" hidden>بازه زمانی انتخاب نشده</div>';

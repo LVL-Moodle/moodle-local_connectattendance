@@ -8,6 +8,10 @@ echo '<section id="lca-preview"><h3>پیش‌نمایش</h3>';
 foreach ($book->getWorksheetIterator() as $sheetindex=>$sheet) {
     $title = s($sheet->getTitle());
     echo '<details class="lca-sheet"'.(!$personal || !$sheetindex ? ' open' : '').'><summary>'.$title.'</summary>';
+    echo '<div class="lca-zoom" role="group" aria-label="بزرگ‌نمایی جدول">'.
+        '<button type="button" aria-label="بزرگ‌تر" data-step="10">+</button>'.
+        '<button type="button" aria-label="اندازه اصلی" data-step="0">۱۰۰٪</button>'.
+        '<button type="button" aria-label="کوچک‌تر" data-step="-10">−</button></div>';
     echo '<div class="lca-scroll" tabindex="0"><table aria-label="'.$title.'"><thead>';
     $spans = [];
     foreach ($sheet->getMergeCells() as $range) {

@@ -16,7 +16,7 @@ $personal = $special === 'student';
 $base = '/local/connectattendance/'.($special ?: 'panel').'.php';
 $heading = $personal ? 'جزئیات مشکلات حضور دانش‌آموزان' : ($special ? 'سیاههٔ حضور و کیفیت حضور دانش‌آموزان' : 'گزارش تجمیعی حضور و غیاب');
 $chosen = $personal && !optional_param('reload',0,PARAM_BOOL) ? array_unique(optional_param_array('pupils',[],PARAM_INT)) : [];
-$studentnames = $departments = $pupils = $records = [];
+$avatars = $studentnames = $departments = $pupils = $records = [];
 $category = optional_param('category',0,PARAM_INT);
 $selected = array_unique(optional_param_array('courses',[],PARAM_INT));
 $person = optional_param('reload',0,PARAM_BOOL) ? 0 : optional_param('person',0,PARAM_INT);
@@ -66,7 +66,7 @@ $PAGE->set_url($base,$initial ? [] : ['category'=>$category]);
 $PAGE->set_context(context_coursecat::instance($category));
 $PAGE->set_title($heading);
 $PAGE->set_heading('گزارش تجمیعی Adobe Connect');
-$PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js'));
+$PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122319]));
 
 if ($initial) {
     $category = 0;
@@ -114,6 +114,9 @@ foreach ($DB->get_records_sql($sql,$args) as $course) {
                         if (!in_array('department',explode(',', $CFG->hiddenuserfields ?? ''),true)
                                 || has_capability('moodle/course:viewhiddenuserfields',$ctx)) {
                             $departments[$member] = trim($pupil->department ?? '');
+                        }
+                        if ($personal) {
+                            $avatars[$member] = $pupil;
                         }
                         $studentnames[$member] = [$pupil->firstname,$pupil->lastname];
                         $pupils[$member] = $pupil->lastname.' '.$pupil->firstname;

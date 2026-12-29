@@ -11,9 +11,67 @@
             root.classList.toggle('lca-dark', Boolean(dark));
         }
         theme();
-        const observer = new MutationObserver(theme);
+        // Themes can swap an entire stylesheet or animate the inherited foreground color.
+        let frame;
+        const updateTheme = () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(theme);
+        };
+        const observer = new MutationObserver(updateTheme);
         for (let el = root.parentElement; el; el = el.parentElement) {
-            observer.observe(el,{attributes:true,attributeFilter:['class','style','data-theme','data-bs-theme']});
+            observer.observe(el,{attributes:true});
+        }
+        observer.observe(document.head,{childList:true,attributes:true,subtree:true});
+        document.addEventListener('transitionend',updateTheme);
+        document.addEventListener('load',event => {
+            if (event.target.tagName === 'LINK') updateTheme();
+        },true);
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',updateTheme);
+        if (root.querySelector('#lca-preview')) {
+            window.setInterval(() => {
+                if (!document.hidden && root.isConnected) theme();
+            },400);
+        }
+        for (const sheet of root.querySelectorAll('.lca-sheet')) {
+            const box = sheet.querySelector('.lca-scroll');
+            const table = box.querySelector('table');
+            const buttons = sheet.querySelectorAll('[data-step]');
+            let scale = 100;
+            const zoom = step => {
+                scale = step ? Math.min(200,Math.max(50,scale+step)) : 100;
+                table.style.zoom = scale/100;
+                buttons[1].textContent = scale.toLocaleString('fa-IR')+'٪';
+                buttons[0].disabled = scale===200;
+                buttons[2].disabled = scale===50;
+            };
+            buttons.forEach(button => button.addEventListener('click',() => {
+                zoom(Number(button.dataset.step));
+                box.focus({preventScroll:true});
+            }));
+            box.addEventListener('click',() => box.focus({preventScroll:true}));
+            box.addEventListener('wheel',event => {
+                if (!event.ctrlKey || document.activeElement!==box || !event.deltaY) return;
+                event.preventDefault();
+                zoom(event.deltaY<0 ? 10 : -10);
+            },{passive:false});
+        }
+        const search = document.getElementById('lca-search');
+        if (search) {
+            const grid = document.getElementById('lca-pupils');
+            const normalize = text => text.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[،\s\u200c]/g,'');
+            search.addEventListener('input',() => {
+                const query = normalize(search.value);
+                for (const card of grid.querySelectorAll('label')) card.hidden = !normalize(card.title).includes(query);
+            });
+            search.addEventListener('keydown',event => {
+                if (event.key==='Enter') event.preventDefault();
+            });
+            const count = () => {
+                const n = grid.querySelectorAll('input:checked').length;
+                document.getElementById('lca-count').textContent = n.toLocaleString('fa-IR')+' نفر انتخاب شده';
+            };
+            grid.addEventListener('change',count);
+            count();
         }
         const submit = () => {
             if (form.id === 'lca-filter' && !form.dataset.panel) form.requestSubmit();

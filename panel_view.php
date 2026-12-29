@@ -8,8 +8,7 @@ if ($canexport && $activities) {
         echo html_writer::link(new moodle_url('/local/connectattendance/student.php',['category'=>$category]),'جزئیات دانش‌آموزان',['class'=>'btn btn-outline-primary m-1']);
     }
 }
-echo '<form class="lca-fields" method="get"><label>شاخه یا سال تحصیلی'.
-    html_writer::select($branches,'category',$category,false).'</label><button class="btn btn-outline-primary">باز کردن شاخه</button></form>';
+require __DIR__.'/branch.php';
 echo '<p>شاخهٔ انتخابی و زیرشاخه‌های مجاز آن · '.count($courses).' درس · '.count($activities).' فعالیت انتخاب‌شده</p>';
 if (!$courses) {
     echo $OUTPUT->notification('درس قابل دسترس با فعالیت ادوبی در این شاخه یافت نشد.','info');
@@ -39,7 +38,7 @@ if (!$courses) {
     }
     echo '<button class="btn btn-primary" name="run" value="1">دریافت گزارش</button>';
     if ($canexport && $activities) {
-        echo '<button class="btn btn-outline-primary" name="xlsx" value="1">دریافت اکسل</button>';
+        echo '<button class="btn btn-outline-primary" name="xlsx" value="1">دانلود اکسل</button>';
     }
     echo '</form>';
 }

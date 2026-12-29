@@ -43,3 +43,13 @@
 .lca .lca-grid button { border-color:transparent; padding:.15rem; }
 .lca .lca-grid [aria-current=date] { border:2px solid #5297df; }
 .lca .lca-calendar button:hover,.lca .lca-grid [aria-pressed=true] { background:#1559ac!important; color:#fff!important; }
+.lca-sheet { margin:1rem 0; }
+.lca-sheet summary { padding:.55rem; font-weight:600; }
+.lca-scroll { max-height:65vh; overflow:auto; border:1px solid var(--lca-edge); border-radius:.5rem; }
+.lca-sheet table { width:100%; border-collapse:collapse; font-size:.9rem; }
+.lca .lca-sheet th,.lca .lca-sheet td { text-align:center; padding:.55rem; border:1px solid #17213226; color:#172132; }
+.lca .lca-sheet th { position:static; white-space:normal; min-width:5rem; }
+.lca .lca-sheet thead tr:last-child th { position:sticky; top:0; z-index:1; }
+.lca .lca-sheet td { background:#fff; }
+.lca .lca-sheet tr:nth-child(even) td { background:#e2efda; }
+.lca-dark .lca-sheet table { filter:invert(1) hue-rotate(180deg); }

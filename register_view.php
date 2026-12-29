@@ -15,7 +15,7 @@ if (!$profileid) {
 }
 $sorter = new Collator('fa_IR');
 uasort($pupils,fn($a,$b)=>$sorter->compare($a,$b));
-if ($export && !$error) {
+if ($run && !$error) {
     $students = [];
     foreach ($pupils as $id=>$name) {
         if ($personal ? !in_array($id,$chosen) : !isset($records[$id])) {
@@ -38,14 +38,16 @@ if ($export && !$error) {
         $range = $period($bounds['from']).' ـ '.$period($bounds['to']);
         $caption = $range.($issues ? ' · '.count($issues).' مورد نیازمند بررسی از محاسبه کنار گذاشته شد.':'');
         $book = \local_connectattendance\register_book::build($students,$records,$caption,$personal,$date);
-        lca_send_book($book,($personal?'جزئیات حضور':'سیاهه حضور').' - '.str_replace('/','-',$range).'.xlsx');
+        if ($export) {
+            lca_send_book($book,($personal?'جزئیات حضور':'سیاهه حضور').' - '.str_replace('/','-',$range).'.xlsx');
+        }
+    } else {
+        $error = 'در بازه و درس‌های انتخابی، جلسه معتبر برای دانش‌آموزان پیدا نشد.';
     }
-    $error = 'در بازه و درس‌های انتخابی، جلسه معتبر برای دانش‌آموزان پیدا نشد.';
 }
 echo $OUTPUT->header();
 echo '<section class="lca" dir="rtl"><h2>'.$heading.'</h2>';
-echo '<form class="lca-fields" method="get"><label>شاخه یا سال تحصیلی'.
-    html_writer::select($branches,'category',$category,false).'</label><button class="btn btn-outline-primary">باز کردن شاخه</button></form>';
+require __DIR__.'/branch.php';
 if ($error) {
     echo $OUTPUT->notification($error,'warning');
 }
@@ -55,7 +57,7 @@ if (!$activities) {
     echo '<form method="post" class="lca-fields" id="lca-filter" data-panel="1">
         <input type="hidden" name="category" value="'.$category.'">
         <input type="hidden" name="sesskey" value="'.sesskey().'">
-        <details style="width:100%"><summary>انتخاب درس‌ها · '.($selected?count($selected).' درس':'تمام درس‌های مجاز').'</summary>
+        <details '.(!$run?'open ':'').'style="width:100%"><summary>انتخاب درس‌ها · '.($selected?count($selected).' درس':'تمام درس‌های مجاز').'</summary>
         <div style="max-height:16rem;overflow:auto">';
     foreach ($courses as $id=>$course) {
         echo '<label style="display:flex;align-items:center"><input type="checkbox" name="courses[]" value="'.$id.'"'.
@@ -85,11 +87,16 @@ if (!$activities) {
         };");
     }
     echo '<p style="width:100%">فقط جلسات پایان‌یافته با ساعت رسمی و حضور تأییدشدهٔ معلم محاسبه می‌شوند.</p>';
-    echo '<button class="btn btn-outline-primary" name="run" value="1">بررسی پیش از دانلود</button>
-        <button class="btn btn-primary" name="xlsx" value="1">'.($personal?'دانلود اکسل · یک شیت برای هر دانش‌آموز':'دانلود فایل اکسل').'</button></form>';
+    echo '<div id="lca-date-alert" role="alert" class="alert alert-warning w-100" hidden>بازه زمانی انتخاب نشده</div>';
+    echo '<button class="btn btn-outline-primary" name="run" value="1">پیش‌نمایش</button>
+        <button class="btn btn-primary" name="xlsx" value="1">دانلود اکسل</button></form>';
+}
+if ($run) {
+    echo '<div id="lca-result">';
 }
 if ($run && !$error) {
     echo '<p>'.count($records).' دانش‌آموز با جلسهٔ معتبر · '.array_sum(array_map('count',$records)).' نفرجلسه</p>';
+    require __DIR__.'/preview.php';
     if ($records) {
         echo '<details><summary>بررسی تعداد جلسات هر دانش‌آموز</summary><p>غیبت هم یک جلسه محسوب می‌شود. فهرست بر اساس عضویت فعلی در درس‌ها و گروه‌های مجاز است.</p>';
         foreach ($pupils as $id=>$name) {
@@ -106,9 +113,12 @@ if ($run && !$error) {
         }
         echo '</details>';
     }
+}
+if ($run) {
     foreach ($issues as [$course,$room,$when,$warning,$link]) {
         echo html_writer::div(html_writer::link($link,s($course.' · '.$room.' · '.$when)).' — '.s($warning),'alert alert-warning');
     }
+    echo '</div>';
 }
 echo '</section>';
 echo $OUTPUT->footer();

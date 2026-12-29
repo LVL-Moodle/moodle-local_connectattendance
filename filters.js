@@ -1,6 +1,8 @@
 (() => {
     const init = () => {
-        const form = document.getElementById('lca-filter');
+        const branch = document.querySelector('#lca-branch select');
+        if (branch) branch.addEventListener('change', () => branch.form.requestSubmit());
+        const form = document.getElementById('lca-filter') || document.getElementById('lca-branch');
         if (!form) return;
         const root = form.closest('.lca');
         function theme() {
@@ -14,11 +16,27 @@
             observer.observe(el,{attributes:true,attributeFilter:['class','style','data-theme','data-bs-theme']});
         }
         const submit = () => {
-            if (!form.dataset.panel) form.requestSubmit();
+            if (form.id === 'lca-filter' && !form.dataset.panel) form.requestSubmit();
         };
         document.addEventListener('change', event => {
             if (event.target.form === form && event.target.matches('select,input[name=q]')) submit();
         });
+        const warning = document.getElementById('lca-date-alert');
+        if (warning) {
+            form.addEventListener('submit', event => {
+                if (event.submitter?.name === 'reload') return;
+                if (!+form.elements.fromyear.value || !+form.elements.toyear.value) {
+                    event.preventDefault();
+                    warning.hidden = false;
+                    warning.scrollIntoView({block:'nearest'});
+                }
+            });
+            form.addEventListener('change', () => {
+                warning.hidden = true;
+                const result = document.getElementById('lca-result');
+                if (result) result.hidden = true;
+            });
+        }
         const fmt = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{
             timeZone:'Asia/Tehran',year:'numeric',month:'numeric',day:'numeric'
         });
@@ -55,6 +73,7 @@
                     trigger.textContent='▦  '+(yr ? [d && fa(d),months[mo],fa(yr)].filter(Boolean).join(' ') : 'انتخاب تاریخ');
                     trigger.setAttribute('aria-label',field.querySelector('legend').textContent+' · '+trigger.textContent);
                 }
+                if (warning) year.dispatchEvent(new Event("change", {bubbles:true}));
                 popup.close();
                 submit();
             }

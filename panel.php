@@ -60,13 +60,23 @@ foreach ($cats as $cid=>$cat) {
 if (!$branches || ($category && !isset($branches[$category]))) {
     $deny();
 }
+$initial = !$category;
 $category = $category ?: array_key_first($branches);
-$PAGE->set_url($base,['category'=>$category]);
+$PAGE->set_url($base,$initial ? [] : ['category'=>$category]);
 $PAGE->set_context(context_coursecat::instance($category));
 $PAGE->set_title($heading);
 $PAGE->set_heading('گزارش تجمیعی Adobe Connect');
 $PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js'));
 
+if ($initial) {
+    $category = 0;
+    echo $OUTPUT->header();
+    echo '<section class="lca" dir="rtl"><h2>'.$heading.'</h2>';
+    require __DIR__.'/branch.php';
+    echo '</section>';
+    echo $OUTPUT->footer();
+    return;
+}
 $subtree = array_filter($cats,fn($c)=>str_starts_with($c->path.'/',$cats[$category]->path.'/'));
 $courses = $activities = $people = [];
 $canexport = $individual = true;
@@ -141,9 +151,9 @@ foreach (['from','to'] as $prefix) {
 if (!$error && $bounds['to'] && $bounds['from']>$bounds['to']) {
     $error = 'تاریخ پایان پیش از شروع است.';
 }
-if ($special && $run && !$error) {
+if (($export || ($special && $run)) && !$error) {
     if (!$bounds['from'] || !$bounds['to']) {
-        $error = 'ابتدا و انتهای بازهٔ شمسی را انتخاب کنید.';
+        $error = 'بازه زمانی انتخاب نشده';
     } else if ($personal && !$chosen) {
         $error = 'حداقل یک دانش‌آموز انتخاب کنید.';
     }

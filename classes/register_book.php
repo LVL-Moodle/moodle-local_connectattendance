@@ -3,6 +3,7 @@ namespace local_connectattendance;
 defined('MOODLE_INTERNAL') || die();
 
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Conditional;
 use PhpOffice\PhpSpreadsheet\Worksheet\Table;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
@@ -66,6 +67,17 @@ final class register_book {
         $table = new Table("A$start:$last$end",$name);
         $table->getStyle()->setTheme('TableStyleLight14')->setShowRowStripes(true);
         $sheet->addTable($table);
+        // Use the current worksheet row so sorting never moves stripes with student data.
+        $body = $sheet->getStyle('A'.($start+1).':'.$last.$end);
+        $body->getFill()->setFillType('solid')->getStartColor()->setRGB('FFFFFF');
+        $stripe = new Conditional();
+        $stripe->setConditionType(Conditional::CONDITION_EXPRESSION);
+        $stripe->addCondition("MOD(ROW()-$start,2)=0");
+        $fill = $stripe->getStyle()->getFill();
+        $fill->setFillType('solid');
+        $fill->getStartColor()->setRGB('E2EFDA');
+        $fill->getEndColor()->setRGB('E2EFDA');
+        $body->setConditionalStyles([$stripe]);
         $sheet->freezePane('B'.($start+1));
         $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd(1,$start);
         $sheet->getStyle("A$start:$last$end")->getBorders()->getOutline()->setBorderStyle('thin');

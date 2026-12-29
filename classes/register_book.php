@@ -5,9 +5,15 @@ defined('MOODLE_INTERNAL') || die();
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Conditional;
 use PhpOffice\PhpSpreadsheet\Worksheet\Table;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
 final class register_book {
+    // Excel column widths from the two school register templates.
+    private const IDENTITY_WIDTHS = [10.77734375,14.33203125,17.77734375,11.109375,12.5546875];
+    private const ISSUE_WIDTHS = [11,11,11.21875];
+    private const QUALITY_WIDTHS = [10.21875,14.109375,11.109375,11.6640625,11];
+
     private const PROBLEMS = ['late'=>'تأخیر','early'=>'تعجیل','gap'=>'حضور ناپیوسته','absence'=>'غیبت'];
     private const COLORS = [['A9D08E','C6E0B4'],['FFD966','FFE699'],['F4B183','F8CBAD']];
     private const LEVELS = ['کامل','قابل قبول','ناقص','ناکافی','غیبت'];
@@ -40,7 +46,7 @@ final class register_book {
         $sheet->mergeCells("A1:".$last."1")->mergeCells("A2:".$last."2");
         self::row($sheet,1,[$title]);
         self::row($sheet,2,[$period]);
-        $sheet->getDefaultRowDimension()->setRowHeight(23);
+        $sheet->getDefaultRowDimension()->setRowHeight(20.4);
         $sheet->getRowDimension(1)->setRowHeight(30);
         $sheet->getStyle("A1:$last$height")->applyFromArray([
             'alignment'=>['horizontal'=>'center','vertical'=>'center','wrapText'=>true],
@@ -48,7 +54,11 @@ final class register_book {
         ]);
         $sheet->getStyle("A1:".$last."1")->getFont()->setBold(true)->setSize(12);
         $sheet->getStyle("A1:".$last."1")->getFill()->setFillType('solid')->getStartColor()->setRGB('E2EFDA');
-        $sheet->getPageSetup()->setOrientation('landscape')->setFitToWidth(1)->setFitToHeight(0);
+        $sheet->getPageSetup()->setOrientation(PageSetup::ORIENTATION_PORTRAIT)
+            ->setPaperSize(PageSetup::PAPERSIZE_A4)->setFitToPage(true)
+            ->setFitToWidth(1)->setFitToHeight(1)->setHorizontalCentered(true)
+            ->setPrintArea('A1:'.$last.$height);
+        $sheet->getPageMargins()->setLeft(0.25)->setRight(0.25)->setTop(0.4)->setBottom(0.4);
         $sheet->getSheetView()->setZoomScale(85);
     }
 
@@ -109,7 +119,6 @@ final class register_book {
                 }
                 $end = max(6,5+count($data));
                 self::base($sheet,'گزارش جزئیات حضور مشکل‌دار در کلاس‌های غیر حضوری',$period,'E',$end+2);
-                $sheet->getDefaultRowDimension()->setRowHeight(20.4);
                 $sheet->mergeCells('A3:B3')->mergeCells('A4:B4')->mergeCells('D3:E3')->mergeCells('D4:E4');
                 self::row($sheet,3,['نام',null,'نام خانوادگی','کلاس']);
                 self::row($sheet,4,[$first,null,$last,$class]);
@@ -120,7 +129,7 @@ final class register_book {
                 }
                 $sheet->getStyle('A5:E5')->getFill()->setFillType('solid')->getStartColor()->setRGB('A9D08E');
                 self::table($sheet,'Issues_'.$id,['ردیف','تاریخ مشکل','نوع مشکل','نام درس','مدت زمان (دقیقه)'],5,$data,[10,30,33,38,25]);
-                $sheet->getStyle("E6:E$end")->getNumberFormat()->setFormatCode('0.00');
+                $sheet->getStyle("E6:E$end")->getNumberFormat()->setFormatCode('0');
                 $sheet->getStyle("A6:E$end")->getBorders()->getHorizontal()->setBorderStyle('thin');
                 foreach ($data as $index=>$row) {
                     $font = $sheet->getStyle('C'.($index+6))->getFont()->setBold(true);
@@ -176,12 +185,15 @@ final class register_book {
                     }
                 }
                 $sheet->getRowDimension(3)->setRowHeight(34);
-                self::table($sheet,'Register_'.($i+1),$headers,4,$rows[$i],array_merge([9,21,26,22,14],array_fill(0,$i?10:9,17)));
+                $sheet->getRowDimension(2)->setRowHeight($i ? 20.4 : 18);
+                $widths = $i ? array_merge(self::IDENTITY_WIDTHS,self::QUALITY_WIDTHS,self::QUALITY_WIDTHS)
+                    : array_merge(self::IDENTITY_WIDTHS,self::ISSUE_WIDTHS,self::ISSUE_WIDTHS,self::ISSUE_WIDTHS);
+                self::table($sheet,'Register_'.($i+1),$headers,4,$rows[$i],$widths);
                 foreach ($i ? ['K','L','M','N','O'] : ['G','J','M'] as $col) {
                     $sheet->getStyle($col.'5:'.$col.$end)->getNumberFormat()->setFormatCode('0%');
                 }
                 foreach ($i ? [] : ['H','K','N'] as $col) {
-                    $sheet->getStyle($col.'5:'.$col.$end)->getNumberFormat()->setFormatCode('0.00');
+                    $sheet->getStyle($col.'5:'.$col.$end)->getNumberFormat()->setFormatCode('0');
                 }
             }
         }

@@ -54,6 +54,7 @@ final class register_book {
         ]);
         $sheet->getStyle("A1:".$last."1")->getFont()->setBold(true)->setSize(12);
         $sheet->getStyle("A1:".$last."1")->getFill()->setFillType('solid')->getStartColor()->setRGB('E2EFDA');
+        $sheet->getStyle('A2:'.$last.'2')->getAlignment()->setReadOrder(2);
         $sheet->getPageSetup()->setOrientation(PageSetup::ORIENTATION_PORTRAIT)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)->setFitToPage(true)
             ->setFitToWidth(1)->setFitToHeight(1)->setHorizontalCentered(true)
@@ -82,16 +83,24 @@ final class register_book {
         $table->getStyle()->setTheme('TableStyleLight14')->setShowRowStripes(true);
         $sheet->addTable($table);
         // Stripe by visible sequence so filters and sorting preserve alternating colors.
-        $body = $sheet->getStyle('A'.($start+1).':'.$last.$end);
-        $body->getFill()->setFillType('solid')->getStartColor()->setRGB('FFFFFF');
-        $stripe = new Conditional();
-        $stripe->setConditionType(Conditional::CONDITION_EXPRESSION);
-        $stripe->addCondition('MOD($A'.($start+1).',2)=0');
-        $fill = $stripe->getStyle()->getFill();
-        $fill->setFillType('solid');
-        $fill->getStartColor()->setRGB('E2EFDA');
-        $fill->getEndColor()->setRGB('E2EFDA');
-        $body->setConditionalStyles([$stripe]);
+        // Static fills also work in viewers without conditional formatting.
+        $colors = ['E2EFDA','FFFFFF'];
+        for ($n=$start+1;$n<=$end;$n++) {
+            $sheet->getStyle("A$n:$last$n")->getFill()->setFillType('solid')
+                ->getStartColor()->setRGB($colors[($n-$start)%2]);
+        }
+        $rules = [];
+        foreach ($colors as $parity=>$color) {
+            $stripe = new Conditional();
+            $stripe->setConditionType(Conditional::CONDITION_EXPRESSION);
+            $stripe->addCondition('MOD($A'.($start+1).',2)='.$parity);
+            $fill = $stripe->getStyle()->getFill();
+            $fill->setFillType('solid');
+            $fill->getStartColor()->setRGB($color);
+            $fill->getEndColor()->setRGB($color);
+            $rules[] = $stripe;
+        }
+        $sheet->getStyle('A'.($start+1).':'.$last.$end)->setConditionalStyles($rules);
         $sheet->freezePane('B'.($start+1));
         $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd(1,$start);
         $sheet->getStyle("A$start:$last$end")->getBorders()->getOutline()->setBorderStyle('thin');
@@ -122,8 +131,7 @@ final class register_book {
                     }
                 }
                 $end = max(6,5+count($data));
-                self::base($sheet,'گزارش جزئیات حضور مشکل‌دار در کلاس‌های غیر حضوری',str_replace(' ـ ','  تا  ',$period),'E',$end+2);
-                $sheet->getStyle('A2')->getAlignment()->setReadOrder(2);
+                self::base($sheet,'گزارش جزئیات حضور مشکل‌دار در کلاس‌های غیر حضوری',$period,'E',$end+2);
                 $classlabel = $class === '—' || preg_match('/^کلاس(?:\s|$)/u',$class) ? $class : 'کلاس '.$class;
                 self::row($sheet,3,[null,$name,null,$classlabel]);
                 $sheet->getRowDimension(3)->setRowHeight(18);
@@ -137,7 +145,6 @@ final class register_book {
                 $sheet->getStyle('A5:E5')->getFill()->setFillType('solid')->getStartColor()->setRGB('A9D08E');
                 self::table($sheet,'Issues_'.$id,['ردیف','تاریخ مشکل','نوع مشکل','نام درس','مدت زمان (دقیقه)'],5,$data,[9.33203125,30,15,34,22.109375]);
                 $sheet->getStyle("E6:E$end")->getNumberFormat()->setFormatCode('0');
-                $sheet->getStyle("A6:E$end")->getBorders()->getHorizontal()->setBorderStyle('thin');
                 foreach ($data as $index=>$row) {
                     $font = $sheet->getStyle('C'.($index+6))->getFont()->setBold(true);
                     $font->getColor()->setRGB(match ($row[2]) {

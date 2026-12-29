@@ -26,6 +26,10 @@ foreach ($book->getWorksheetIterator() as $sheetindex=>$sheet) {
         for ($col=1;$col<=$cols;$col+=$span) {
             $span = $spans[$row][$col] ?? 1;
             $cell = $sheet->getCell([$col,$row]);
+            if ($col===1 && $cell->isFormula()) {
+                echo '<td>'.($row-$header).'</td>';
+                continue;
+            }
             $value = $cell->getValue();
             $style = '';
             if ($row <= $header) {

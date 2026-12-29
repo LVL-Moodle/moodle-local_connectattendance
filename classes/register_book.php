@@ -15,7 +15,7 @@ final class register_book {
     private const QUALITY_WIDTHS = [10.21875,14.109375,11.109375,11.6640625,11];
 
     private const PROBLEMS = ['late'=>'تأخیر','early'=>'تعجیل','gap'=>'حضور ناپیوسته','absence'=>'غیبت'];
-    private const COLORS = [['A9D08E','C6E0B4'],['FFD966','FFE699'],['F4B183','F8CBAD']];
+    private const COLORS = [['A9D08E','C6E0B4'],['FFD966','FFE699'],['F4B183','F8CBAD'],['FF6565','FF9797']];
     private const LEVELS = ['کامل','قابل قبول','ناقص','ناکافی','غیبت'];
 
     public static function stats(array $events): array {
@@ -70,19 +70,23 @@ final class register_book {
         foreach ($widths as $i=>$width) {
             $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($i+1))->setWidth($width);
         }
+        // Count visible rows through the current worksheet position, independent of sorting.
+        $anchor = '$B$'.($start+1);
+        $formula = '=SUBTOTAL(103,'.$anchor.':INDEX('.$anchor.':$B$'.$end.',ROW()-'.$start.'))';
         foreach ($data as $i=>$row) {
             $n = $start+1+$i;
             self::row($sheet,$n,$row);
+            $sheet->setCellValue('A'.$n,$formula);
         }
         $table = new Table("A$start:$last$end",$name);
         $table->getStyle()->setTheme('TableStyleLight14')->setShowRowStripes(true);
         $sheet->addTable($table);
-        // Use the current worksheet row so sorting never moves stripes with student data.
+        // Stripe by visible sequence so filters and sorting preserve alternating colors.
         $body = $sheet->getStyle('A'.($start+1).':'.$last.$end);
         $body->getFill()->setFillType('solid')->getStartColor()->setRGB('FFFFFF');
         $stripe = new Conditional();
         $stripe->setConditionType(Conditional::CONDITION_EXPRESSION);
-        $stripe->addCondition("MOD(ROW()-$start,2)=0");
+        $stripe->addCondition('MOD($A'.($start+1).',2)=0');
         $fill = $stripe->getStyle()->getFill();
         $fill->setFillType('solid');
         $fill->getStartColor()->setRGB('E2EFDA');
@@ -118,17 +122,20 @@ final class register_book {
                     }
                 }
                 $end = max(6,5+count($data));
-                self::base($sheet,'گزارش جزئیات حضور مشکل‌دار در کلاس‌های غیر حضوری',$period,'E',$end+2);
-                $sheet->mergeCells('A3:B3')->mergeCells('A4:B4')->mergeCells('D3:E3')->mergeCells('D4:E4');
-                self::row($sheet,3,['نام',null,'نام خانوادگی','کلاس']);
-                self::row($sheet,4,[$first,null,$last,$class]);
-                $sheet->getRowDimension(4)->setRowHeight(38);
-                $sheet->getStyle('A3:E4')->getFill()->setFillType('solid')->getStartColor()->setRGB('C6E0B4');
-                foreach (['A3:B4','C3:C4','D3:E4'] as $block) {
-                    $sheet->getStyle($block)->getBorders()->getOutline()->setBorderStyle('thin');
+                self::base($sheet,'گزارش جزئیات حضور مشکل‌دار در کلاس‌های غیر حضوری',str_replace(' ـ ','  تا  ',$period),'E',$end+2);
+                $sheet->getStyle('A2')->getAlignment()->setReadOrder(2);
+                $classlabel = $class === '—' || preg_match('/^کلاس(?:\s|$)/u',$class) ? $class : 'کلاس '.$class;
+                self::row($sheet,3,[null,$name,null,$classlabel]);
+                $sheet->getRowDimension(3)->setRowHeight(18);
+                $sheet->getRowDimension(4)->setRowHeight(12);
+                foreach (['B3','D3'] as $block) {
+                    $style = $sheet->getStyle($block);
+                    $style->getFill()->setFillType('solid')->getStartColor()->setRGB('C6E0B4');
+                    $style->getBorders()->getOutline()->setBorderStyle('thin');
+                    $style->getAlignment()->setWrapText(false)->setShrinkToFit(true);
                 }
                 $sheet->getStyle('A5:E5')->getFill()->setFillType('solid')->getStartColor()->setRGB('A9D08E');
-                self::table($sheet,'Issues_'.$id,['ردیف','تاریخ مشکل','نوع مشکل','نام درس','مدت زمان (دقیقه)'],5,$data,[10,30,33,38,25]);
+                self::table($sheet,'Issues_'.$id,['ردیف','تاریخ مشکل','نوع مشکل','نام درس','مدت زمان (دقیقه)'],5,$data,[9.33203125,30,15,34,22.109375]);
                 $sheet->getStyle("E6:E$end")->getNumberFormat()->setFormatCode('0');
                 $sheet->getStyle("A6:E$end")->getBorders()->getHorizontal()->setBorderStyle('thin');
                 foreach ($data as $index=>$row) {
@@ -149,16 +156,16 @@ final class register_book {
             foreach ($students as $id=>[$first,$last,$class]) {
                 $list = $records[$id]??[];
                 $common = [count($rows[0])+1,$first,$last,$class,count($list)];
-                foreach (self::stats($list) as $i=>$values) {
-                    $rows[$i][] = array_merge($common,$values);
-                }
+                [$problems,$quality] = self::stats($list);
+                $rows[0][] = array_merge($common,[$quality[calculator::ABSENT]],$problems);
+                $rows[1][] = array_merge($common,$quality);
             }
             foreach (['حضور مشکل‌دار','کیفیت حضور'] as $i=>$label) {
                 $sheet = $book->createSheet()->setTitle($label);
                 $end = max(5,4+count($students));
-                self::base($sheet,'گزارش سیاههٔ '.$label.' دانش‌آموزان در کلاس‌های غیر حضوری',$period,$i?'O':'N',$end);
+                self::base($sheet,'گزارش سیاههٔ '.$label.' دانش‌آموزان در کلاس‌های غیر حضوری',$period,'O',$end);
                 $groups = $i ? [[1,4,'مشخصات',0],[5,5,'تعداد کل جلسات',0],[6,10,'کیفیت حضور (تعداد)',2],[11,15,'کیفیت حضور (درصد)',1]]
-                    : [[1,4,'مشخصات',0],[5,5,'تعداد کل جلسات',0],[6,8,'تأخیر',1],[9,11,'تعجیل',1],[12,14,'حضور ناپیوسته',2]];
+                    : [[1,4,'مشخصات',0],[5,5,'تعداد کل جلسات',0],[6,6,'غیبت',3],[7,9,'تأخیر',1],[10,12,'تعجیل',1],[13,15,'حضور ناپیوسته',2]];
                 $headers = ['ردیف','نام','نام خانوادگی','کلاس','جلسات'];
                 foreach ($groups as [$a,$b,$title,$color]) {
                     $left = Coordinate::stringFromColumnIndex($a);
@@ -172,14 +179,17 @@ final class register_book {
                         $sheet->getStyle("$left$n:$right$n")->getFill()->setFillType('solid')->getStartColor()->setRGB($rgb);
                     }
                     $sheet->getStyle($left.'3:'.$right.$end)->getBorders()->getOutline()->setBorderStyle('thin');
-                    if ($a>5) {
+                    if (!$i && $a===6) {
+                        $headers[] = 'تعداد';
+                        $sheet->getStyle('F4')->getFont()->setBold(true);
+                    } else if ($a>5) {
                         if ($i) {
                             foreach (self::LEVELS as $level) {
                                 $headers[] = $level.($a===6?'':"\u{200B}");
                             }
                         } else {
                             // Excel tables require distinct column names even under grouped headings.
-                            $suffix = str_repeat("\u{200B}",intdiv($a-6,3));
+                            $suffix = str_repeat("\u{200B}",1+intdiv($a-7,3));
                             array_push($headers,'تعداد'.$suffix,'درصد'.$suffix,'دقیقه'.$suffix);
                         }
                     }
@@ -187,12 +197,12 @@ final class register_book {
                 $sheet->getRowDimension(3)->setRowHeight(34);
                 $sheet->getRowDimension(2)->setRowHeight($i ? 20.4 : 18);
                 $widths = $i ? array_merge(self::IDENTITY_WIDTHS,self::QUALITY_WIDTHS,self::QUALITY_WIDTHS)
-                    : array_merge(self::IDENTITY_WIDTHS,self::ISSUE_WIDTHS,self::ISSUE_WIDTHS,self::ISSUE_WIDTHS);
+                    : array_merge(self::IDENTITY_WIDTHS,[12.5546875],self::ISSUE_WIDTHS,self::ISSUE_WIDTHS,self::ISSUE_WIDTHS);
                 self::table($sheet,'Register_'.($i+1),$headers,4,$rows[$i],$widths);
-                foreach ($i ? ['K','L','M','N','O'] : ['G','J','M'] as $col) {
+                foreach ($i ? ['K','L','M','N','O'] : ['H','K','N'] as $col) {
                     $sheet->getStyle($col.'5:'.$col.$end)->getNumberFormat()->setFormatCode('0%');
                 }
-                foreach ($i ? [] : ['H','K','N'] as $col) {
+                foreach ($i ? [] : ['I','L','O'] as $col) {
                     $sheet->getStyle($col.'5:'.$col.$end)->getNumberFormat()->setFormatCode('0');
                 }
             }

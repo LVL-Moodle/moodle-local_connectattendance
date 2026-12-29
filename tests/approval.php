@@ -40,4 +40,10 @@ foreach ([null,'0','1'] as $option) {
         throw new \Exception('Reporting policy changed approval state');
     }
 }
+$DB->row = clone $original;
+$manual = clone $confirmed;
+schedule::store($manual,true,false,$token,true);
+if ($DB->row->systemapproved || $DB->row->registeredby!==23 || schedule::remove_automatic($original)) {
+    throw new \Exception('Manual entry must remain a protected staff record');
+}
 echo "Approval OK\n";

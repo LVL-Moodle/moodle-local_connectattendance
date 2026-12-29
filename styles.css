@@ -95,3 +95,10 @@
 .lca .lca-fields .lca-clock input { text-align:center; width:2.6rem; min-height:2.05rem; padding:0; border:none; box-shadow:none; }
 .lca-clock:focus-within { outline:2px solid #528ae0; }
 .lca .lca-fields .lca-clock input:focus { background:#397fe325!important; outline:none; }
+
+.lca .lca-hour-actions { display:grid; gap:.35rem; width:max-content; margin:auto; }
+.lca .lca-hour-actions > .btn {
+    background:#ffedd5; color:#843509; border:1px solid #fdba74;
+    padding:.35rem .8rem; white-space:nowrap; text-align:center; text-decoration:none;
+}
+.lca .lca-hour-actions > .btn:is(:hover,:focus-visible) { background:#fed7aa; color:#652500; border-color:#ea8528; }

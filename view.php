@@ -152,8 +152,10 @@ if (!$key && !$uid) {
             $action = 'در انتظار تأیید';
             if ($can('edit')) {
                 $dialog = 'lca-confirm-'.(int)$w->id;
-                $action = '<button type="button" class="btn btn-secondary" data-hours="'.$dialog.'" aria-haspopup="dialog"
-                    aria-controls="'.$dialog.'">تأیید سیستم و مشاهده</button>'.
+                $action = '<div class="lca-hour-actions">'.
+                    html_writer::link($url(['session'=>$k,'status'=>-1,'q'=>'','manual'=>1]),'تعیین ساعت',['class'=>'btn']).
+                    '<button type="button" class="btn" data-hours="'.$dialog.'" aria-haspopup="dialog"
+                    aria-controls="'.$dialog.'">تأیید سیستم و مشاهده</button></div>'.
                     '<dialog class="lca-dialog" dir="rtl" id="'.$dialog.'" aria-labelledby="'.$dialog.'-title">'.
                     '<h4 id="'.$dialog.'-title">تأیید ساعت رسمی جلسه</h4>'.
                     '<p>'.s($s['room']).' · '.$date($s['a']).'</p>'.
@@ -190,7 +192,7 @@ if (!$key && !$uid) {
         }
         if ($can('edit')) {
             $proposal = $w ? null : \local_connectattendance\schedule::suggest($s,$windows,$sessions,count($rooms)===1);
-            echo lca_hours_form($url(),$s,$w,$proposal);
+            echo lca_hours_form($url(),$s,$w,$proposal,false,optional_param('manual',0,PARAM_BOOL));
             unset($missing[$key]);
         }
     }

@@ -118,7 +118,7 @@ final class schedule {
         return hash('sha256',implode('|',[$w->id,$w->cmid,$w->sessionkey,$w->timestart,$w->timeend,$w->breaktimes??'[]']));
     }
 
-    public static function store(object $record, bool $replace, bool $review=false, ?string $approval=null): object {
+    public static function store(object $record, bool $replace, bool $review=false, ?string $approval=null, bool $manual=false): object {
         global $DB;
         $factory = \core\lock\lock_config::get_lock_factory('local_connectattendance');
         $lock = $factory->get_lock($record->cmid.'_'.$record->sessionkey,5);
@@ -131,7 +131,7 @@ final class schedule {
                 if (!self::pending($old ?: null) || !hash_equals(self::snapshot($old),$approval) || empty($record->registeredby)) {
                     throw new \InvalidArgumentException('وضعیت ساعت تغییر کرده است. صفحه را تازه و دوباره بررسی کنید.');
                 }
-                $record->systemapproved = (int)($record->timestart==$old->timestart && $record->timeend==$old->timeend &&
+                $record->systemapproved = (int)(!$manual && $record->timestart==$old->timestart && $record->timeend==$old->timeend &&
                     json_decode($record->breaktimes,true)==json_decode($old->breaktimes??'[]',true));
             } else if ($old && self::pending($old) && !empty($record->registeredby)) {
                 throw new \InvalidArgumentException('ساعت پیشنهادی سیستم را بررسی و تأیید کنید.');

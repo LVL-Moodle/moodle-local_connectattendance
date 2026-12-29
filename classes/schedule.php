@@ -130,11 +130,37 @@ final class schedule {
         }
     }
 
+    public static function remove_automatic(object $old): bool {
+        global $DB;
+        if (!isset($old->registeredby) || (int)$old->registeredby!==0) {
+            return false;
+        }
+        $factory = \core\lock\lock_config::get_lock_factory('local_connectattendance');
+        $lock = $factory->get_lock($old->cmid.'_'.$old->sessionkey,5);
+        if (!$lock) {
+            throw new \RuntimeException('session lock');
+        }
+        try {
+            // A manual approval may have arrived since the review read its snapshot.
+            $conditions = ['id'=>$old->id,'cmid'=>$old->cmid,'sessionkey'=>$old->sessionkey,'registeredby'=>0,
+                'timestart'=>$old->timestart,'timeend'=>$old->timeend];
+            if (!$DB->record_exists('local_connectattendance',$conditions)) {
+                return false;
+            }
+            $DB->delete_records('local_connectattendance',$conditions);
+            return true;
+        } finally {
+            $lock->release();
+        }
+    }
+
     public static function automatic(int $cmid,string $key,array $s,array $windows,array $sessions,bool $single): ?object {
         if (!$s['b'] || $s['b']>time() || !$windows || !self::enabled()) {
             return null;
         }
-        $plan = self::matching($s,$windows,$sessions,$single,self::margin());
+        // Only human or legacy approvals can seed another week, including after review.
+        $templates = array_filter($windows,fn($w)=>!isset($w->registeredby) || (int)$w->registeredby!==0);
+        $plan = self::matching($s,$templates,$sessions,$single,self::margin());
         if (!$plan) {
             return null;
         }

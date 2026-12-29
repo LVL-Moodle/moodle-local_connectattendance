@@ -17,7 +17,7 @@ final class review_hours extends \core\task\adhoc_task {
             return;
         }
         $result = ['state'=>'running','margin'=>(int)$this->get_custom_data()->margin,
-            'added'=>0,'changed'=>0,'kept'=>0,'unmatched'=>0,'protected'=>0,'errors'=>0];
+            'added'=>0,'changed'=>0,'removed'=>0,'unmatched'=>0,'protected'=>0,'errors'=>0];
         $publish = static function() use (&$result) {
             set_config('reviewresult',json_encode($result),'local_connectattendance');
         };
@@ -32,7 +32,7 @@ final class review_hours extends \core\task\adhoc_task {
             $sql = "SELECT cm.id,cm.instance FROM {course_modules} cm JOIN {modules} m ON m.id=cm.module
                       WHERE m.name=? AND cm.deletioninprogress=0";
             foreach ($DB->get_records_sql($sql,['adobeconnect']) as $cm) {
-                if (!schedule::enabled() || schedule::margin()!==$result['margin']) {
+                if (empty($this->get_custom_data()->removeunmatched) || !schedule::enabled() || schedule::margin()!==$result['margin']) {
                     $result['state']='stopped';
                     return;
                 }
@@ -59,7 +59,13 @@ final class review_hours extends \core\task\adhoc_task {
                         }
                         $record = schedule::matching($s,$templates,$list,count($rooms)===1,$result['margin']);
                         if (!$record) {
-                            $result[$old?'kept':'unmatched']++;
+                            if (!$old) {
+                                $result['unmatched']++;
+                            } else if (schedule::remove_automatic($old)) {
+                                $result['removed']++;
+                            } else {
+                                $result['protected']++;
+                            }
                             continue;
                         }
                         if ($old && $record->timestart==$old->timestart && $record->timeend==$old->timeend &&

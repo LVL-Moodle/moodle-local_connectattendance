@@ -33,4 +33,11 @@ if (!$DB->row->systemapproved || schedule::pending($DB->row) || schedule::remove
         schedule::store($original,true,true)->registeredby!==23 || schedule::pending((object)['registeredby'=>null])) {
     throw new \Exception('Approval protection failed');
 }
+foreach ([null,'0','1'] as $option) {
+    $cfg = (object)['includepending'=>$option];
+    if (schedule::excluded($original,$cfg)!==empty($option) || schedule::excluded($confirmed,$cfg) ||
+            !schedule::pending($original) || schedule::excluded((object)['registeredby'=>null],$cfg)) {
+        throw new \Exception('Reporting policy changed approval state');
+    }
+}
 echo "Approval OK\n";

@@ -110,6 +110,10 @@ final class schedule {
         return isset($w->registeredby) && (int)$w->registeredby===0;
     }
 
+    public static function excluded(?object $w, object $cfg): bool {
+        return self::pending($w) && empty($cfg->includepending);
+    }
+
     public static function snapshot(object $w): string {
         return hash('sha256',implode('|',[$w->id,$w->cmid,$w->sessionkey,$w->timestart,$w->timeend,$w->breaktimes??'[]']));
     }

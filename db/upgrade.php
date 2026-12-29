@@ -44,5 +44,14 @@ function xmldb_local_connectattendance_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true,2026122323,'local','connectattendance');
     }
+    if ($oldversion < 2026122324) {
+        $plugin = 'local_connectattendance';
+        foreach (['autohours'=>1,'hourmargin'=>15,'includepending'=>0] as $name=>$default) {
+            if (get_config($plugin,$name) === false) {
+                set_config($name,$default,$plugin);
+            }
+        }
+        upgrade_plugin_savepoint(true,2026122324,'local','connectattendance');
+    }
     return true;
 }

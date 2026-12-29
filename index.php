@@ -185,7 +185,7 @@ foreach ($sessions as $k=>$s) {
         $missing[$k] = 'ساعت رسمی وارد نشده است. برای محاسبه، ساعت جلسه را ثبت کنید.';
         continue;
     }
-    if (\local_connectattendance\schedule::pending($w)) {
+    if (\local_connectattendance\schedule::excluded($w,$cfg)) {
         $missing[$k] = 'ساعت پیشنهادی سیستم در انتظار تأیید است.';
         continue;
     }

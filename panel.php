@@ -208,7 +208,7 @@ if ($run && !$error) {
                     $issues[] = [$course->fullname,$title,$when,$message,$link];
                 };
                 $w = $saved[$key] ?? \local_connectattendance\schedule::automatic($cmid,$key,$s,$templates,$sessions,count($roster['rooms'])===1);
-                if (\local_connectattendance\schedule::pending($w)) {
+                if (\local_connectattendance\schedule::excluded($w,$cfg)) {
                     if ($export) {
                         continue;
                     }

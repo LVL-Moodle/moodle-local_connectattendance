@@ -39,7 +39,7 @@ foreach ($counts as $kind=>$totals) {
     }
 }
 foreach ($missing as $k=>$message) {
-    if (\local_connectattendance\schedule::pending($windows[$hours[$k]??0]??null)) {
+    if (\local_connectattendance\schedule::excluded($windows[$hours[$k]??0]??null,$cfg)) {
         continue;
     }
     $summary[] = [$title($sessions[$k]),$message];
@@ -47,7 +47,7 @@ foreach ($missing as $k=>$message) {
 foreach ($errors as $message) {
     $summary[] = ['هشدار',$message];
 }
-if ($export && $key && \local_connectattendance\schedule::pending($windows[$hours[$key]??0]??null)) {
+if ($export && $key && \local_connectattendance\schedule::excluded($windows[$hours[$key]??0]??null,$cfg)) {
     redirect($url(),'ابتدا ساعت پیشنهادی سیستم را تأیید کنید.');
 }
 if ($export && ($key || $uid)) {
@@ -169,7 +169,7 @@ if (!$key && !$uid) {
         }
         $savedbreaks = json_decode($w->breaktimes ?? '[]',true);
         if (\local_connectattendance\schedule::pending($w)) {
-            echo '<p class="lca-system">پیشنهاد سیستم در انتظار تأیید است و در گزارش محاسبه نمی‌شود.</p>';
+            echo '<p class="lca-system">پیشنهاد سیستم در انتظار تأیید است و طبق تنظیمات در گزارش '.(empty($cfg->includepending)?'محاسبه نمی‌شود':'محاسبه می‌شود').'. </p>';
         }
         if ($w) {
             $net = $w->timeend-$w->timestart-array_sum(array_map(fn($pair)=>$pair[1]-$pair[0],$savedbreaks));

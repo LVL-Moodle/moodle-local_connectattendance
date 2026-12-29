@@ -149,9 +149,21 @@ if (!$key && !$uid) {
         }
         $action = $link($sessionurl($k),$w?'مشاهده':'تعیین ساعت');
         if (\local_connectattendance\schedule::pending($w)) {
-            $action = $can('edit') ? $OUTPUT->single_button($url(['session'=>$k,'status'=>-1,'q'=>'',
-                'confirmhours'=>1,'snapshot'=>\local_connectattendance\schedule::snapshot($w)]),
-                'تأیید سیستم و مشاهده','post') : 'در انتظار تأیید';
+            $action = 'در انتظار تأیید';
+            if ($can('edit')) {
+                $dialog = 'lca-confirm-'.(int)$w->id;
+                $action = '<button type="button" class="btn btn-secondary" data-hours="'.$dialog.'" aria-haspopup="dialog"
+                    aria-controls="'.$dialog.'">تأیید سیستم و مشاهده</button>'.
+                    '<dialog class="lca-dialog" dir="rtl" id="'.$dialog.'" aria-labelledby="'.$dialog.'-title">'.
+                    '<h4 id="'.$dialog.'-title">تأیید ساعت رسمی جلسه</h4>'.
+                    '<p>'.s($s['room']).' · '.$date($s['a']).'</p>'.
+                    '<p>شروع رسمی <bdi>'.$clock($w->timestart).'</bdi> · پایان رسمی <bdi>'.$clock($w->timeend).'</bdi></p>'.
+                    '<p>زنگ تفریح · '.$breaklabel(json_decode($w->breaktimes??'[]',true)).'</p>'.
+                    '<p>سیستم این ساعت را به‌صورت خودکار تعیین کرده و ممکن است اشتباه باشد. آیا درستی این برنامه را تأیید می‌کنید؟</p>'.
+                    '<button type="button" class="btn btn-outline-secondary" data-close autofocus>انصراف</button>'.
+                    $OUTPUT->single_button($url(['session'=>$k,'status'=>-1,'q'=>'','confirmhours'=>1,'accepted'=>1,
+                        'snapshot'=>\local_connectattendance\schedule::snapshot($w)]),'بله، تأیید و مشاهده','post').'</dialog>';
+            }
         }
         $table->data[] = [$date($s['a']),$s['b']?'پایان‌یافته':'<span class="lca-live">در حال برگزاری</span>',
             $clock($s['a']),$s['b']?$clock($s['b']):'—',$s['n'],

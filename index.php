@@ -105,7 +105,7 @@ if (data_submitted() && optional_param('confirmhours',0,PARAM_BOOL)) {
     require_capability('local/connectattendance:edit',$ctx);
     require_sesskey();
     $w = $windows[$hours[$key]??0] ?? null;
-    if (!isset($sessions[$key]) || !\local_connectattendance\schedule::pending($w)) {
+    if (empty($_POST['accepted']) || !isset($sessions[$key]) || !\local_connectattendance\schedule::pending($w)) {
         redirect($url(),'وضعیت این جلسه تغییر کرده است.');
     }
     $record = clone $w;

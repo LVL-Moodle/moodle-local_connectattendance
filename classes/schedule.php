@@ -118,7 +118,25 @@ final class schedule {
         return hash('sha256',implode('|',[$w->id,$w->cmid,$w->sessionkey,$w->timestart,$w->timeend,$w->breaktimes??'[]']));
     }
 
-    public static function store(object $record, bool $replace, bool $review=false, ?string $approval=null, bool $manual=false): object {
+    public static function store(object $record, bool $replace, bool $review=false, ?string $approval=null, bool $manual=false): ?object {
+        global $DB;
+        // Serialise the short write phase with the administrator's pending-only purge.
+        $gate = \core\lock\lock_config::get_lock_factory('local_connectattendance')->get_lock('hours-policy',15);
+        if (!$gate) {
+            throw new \RuntimeException('hours policy lock');
+        }
+        try {
+            if (self::pending($record) && $DB->get_field('config_plugins','value',
+                    ['plugin'=>'local_connectattendance','name'=>'autohours'])==='0') {
+                return null;
+            }
+            return self::write_window($record,$replace,$review,$approval,$manual);
+        } finally {
+            $gate->release();
+        }
+    }
+
+    private static function write_window(object $record,bool $replace,bool $review,?string $approval,bool $manual): object {
         global $DB;
         $factory = \core\lock\lock_config::get_lock_factory('local_connectattendance');
         $lock = $factory->get_lock($record->cmid.'_'.$record->sessionkey,5);

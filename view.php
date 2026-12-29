@@ -147,14 +147,15 @@ if (!$key && !$uid) {
             $source = 'ثبت شده توسط سیستم و تأیید شده توسط '.
                 (isset($editors[$by]) ? s($editors[$by]->firstname.' '.$editors[$by]->lastname) : 'کاربر ناشناس');
         }
-        $action = $link($sessionurl($k),$w?'مشاهده':'تعیین ساعت');
+        $action = html_writer::link($sessionurl($k),$w?'مشاهده':'تعیین ساعت',
+            ['class'=>'btn lca-session-action '.($w?'lca-view':'lca-set')]);
         if (\local_connectattendance\schedule::pending($w)) {
             $action = 'در انتظار تأیید';
             if ($can('edit')) {
                 $dialog = 'lca-confirm-'.(int)$w->id;
                 $action = '<div class="lca-hour-actions">'.
-                    html_writer::link($url(['session'=>$k,'status'=>-1,'q'=>'','manual'=>1]),'تعیین ساعت',['class'=>'btn']).
-                    '<button type="button" class="btn" data-hours="'.$dialog.'" aria-haspopup="dialog"
+                    html_writer::link($url(['session'=>$k,'status'=>-1,'q'=>'','manual'=>1]),'تعیین ساعت',['class'=>'btn lca-session-action lca-set']).
+                    '<button type="button" class="btn lca-session-action lca-approve" data-hours="'.$dialog.'" aria-haspopup="dialog"
                     aria-controls="'.$dialog.'">تأیید سیستم و مشاهده</button></div>'.
                     '<dialog class="lca-dialog" dir="rtl" id="'.$dialog.'" aria-labelledby="'.$dialog.'-title">'.
                     '<h4 id="'.$dialog.'-title">تأیید ساعت رسمی جلسه</h4>'.

@@ -27,11 +27,11 @@ if ($hassiteconfig) {
             5, PARAM_INT, 6));
         $state = \local_connectattendance\schedule::enabled() ? 'روشن' : 'خاموش';
         $settings->add(new admin_setting_heading($p.'/officialoptions','ساعت رسمی و تأیید جلسات',
-            'وضعیت ذخیره‌شدهٔ تعیین ساعت توسط سیستم · '.$state.' · اختلاف مجاز ±'.\local_connectattendance\schedule::margin().' دقیقه'));
-        $settings->add(new admin_setting_configcheckbox($p.'/autohours','تعیین ساعت رسمی توسط سیستم',
+            'وضعیت ذخیره‌شدهٔ تعیین ساعت توسط سیستم · '.$state));
+        $settings->add(new \local_connectattendance\autohours_setting($p.'/autohours','تعیین ساعت رسمی توسط سیستم',
             'برای هر جلسه پایان‌یافته بدون ساعت رسمی، سیستم همه هفته‌های قبل و بعد در همان روز هفته، فعالیت و اتاق را بررسی می‌کند. '.
             'شروع و پایان واقعی باید هر دو با یک برنامه در محدوده مجاز باشند. ساعت رسمی و زنگ‌های تفریح نزدیک‌ترین برنامه کپی می‌شوند. '.
-            'ذخیره دستی، جلسه‌های قبلی را هم بررسی می‌کند. خاموش کردن این گزینه ثبت‌های قبلی را تغییر نمی‌دهد.',1));
+            'ذخیره دستی، جلسه‌های قبلی را هم بررسی می‌کند. خاموش کردن و ذخیره، فقط ساعت‌ها و زنگ‌های تفریح سیستمی تأییدنشده را حذف می‌کند.',1));
         $settings->add(new admin_setting_configtext($p.'/hourmargin','اختلاف مجاز شروع و پایان (± دقیقه)',
             'برای نمونه با ۲۰ دقیقه، شروع رسمی ۰۹:۱۵ از ۰۸:۵۵ تا ۰۹:۳۵ پذیرفته می‌شود. همین حد برای پایان نیز جداگانه اعمال می‌شود. '.
             'صفر یعنی تطابق دقیق. گرد کردن به ربع ساعت فقط برای پیشنهاد دستی است.',15,'/^[0-9]{1,4}$/',5));
@@ -39,10 +39,10 @@ if ($hassiteconfig) {
             'پیش‌فرض خاموش است و تأیید یک نفر لازم است. در حالت روشن، پیشنهادهای سیستم در همهٔ گزارش‌ها و اکسل محاسبه می‌شوند. '.
             'این گزینه تأیید انسانی ثبت نمی‌کند و بازبینی همچنان می‌تواند پیشنهاد را تغییر دهد یا حذف کند.',0));
         if (is_siteadmin()) {
-            $settings->add(new admin_setting_heading($p.'/review','بازبینی ساعت‌های رسمی',
+            $settings->add(new admin_setting_heading($p.'/review','',
+                '<div id="lca-review"><h4>بازبینی ساعت‌های رسمی</h4>'.
                 'ابتدا تغییرات صفحه را ذخیره کنید، سپس بازبینی را بزنید. بازبینی فقط جلسات بدون ساعت و پیشنهادهای تأییدنشده را بررسی و پیشنهادهای نامنطبق را حذف می‌کند.<br>'.
-                html_writer::tag('button','ذخیره تغییرات',['type'=>'submit','class'=>'btn btn-primary']).' '.
-                html_writer::link($reviewurl,'بازبینی تمام ساعت‌های رسمی',['class'=>'btn btn-outline-primary'])));
+                html_writer::link($reviewurl,'بازبینی تمام ساعت‌های رسمی',['class'=>'btn btn-outline-primary']).'</div>'));
         }
         $settings->add(new admin_setting_heading($p.'/graceoptions','ارفاق تأخیر و تعجیل',''));
         foreach (['lategrace'=>'تأخیر','earlygrace'=>'تعجیل'] as $key=>$label) {

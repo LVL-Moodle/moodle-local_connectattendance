@@ -13,8 +13,10 @@ class lock_config {
 }
 $DB = new class {
     public $row;
+    public $disabled = false;
     public function get_record($table,$conditions) { return clone $this->row; }
     public function update_record($table,$record) { $this->row = clone $record; }
+    public function get_field($table,$field,$conditions) { return $this->disabled ? '0' : '1'; }
     public function record_exists($table,$conditions) { return !$this->row->registeredby; }
 };
 $original = (object)['id'=>1,'sessionkey'=>'abc','cmid'=>9,'registeredby'=>'0','timestart'=>100,'timeend'=>200,'breaktimes'=>'[]'];
@@ -45,5 +47,9 @@ $manual = clone $confirmed;
 schedule::store($manual,true,false,$token,true);
 if ($DB->row->systemapproved || $DB->row->registeredby!==23 || schedule::remove_automatic($original)) {
     throw new \Exception('Manual entry must remain a protected staff record');
+}
+$DB->disabled = true;
+if (schedule::store($original,true,true)!==null) {
+    throw new \Exception('Disabled schedule was recreated');
 }
 echo "Approval OK\n";

@@ -115,6 +115,11 @@ if (data_submitted() && optional_param('confirmhours',0,PARAM_BOOL)) {
     } catch (InvalidArgumentException $e) {
         redirect($url(),$e->getMessage());
     }
+    if (optional_param('staylist',0,PARAM_BOOL)) {
+        $listurl = $url(['session'=>'']);
+        $listurl->set_anchor('lca-session-'.$key);
+        redirect($listurl);
+    }
     redirect($url());
 }
 if ($save && data_submitted()) {

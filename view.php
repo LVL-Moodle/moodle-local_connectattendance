@@ -162,15 +162,17 @@ if (!$key && !$uid) {
                     '<p>شروع رسمی <bdi>'.$clock($w->timestart).'</bdi> · پایان رسمی <bdi>'.$clock($w->timeend).'</bdi></p>'.
                     '<p>زنگ تفریح · '.$breaklabel(json_decode($w->breaktimes??'[]',true)).'</p>'.
                     '<p>سیستم این ساعت را به‌صورت خودکار تعیین کرده و ممکن است اشتباه باشد. آیا درستی این برنامه را تأیید می‌کنید؟</p>'.
-                    '<button type="button" class="btn btn-outline-secondary" data-close autofocus>انصراف</button>'.
-                    $OUTPUT->single_button($url(['session'=>$k,'status'=>-1,'q'=>'','confirmhours'=>1,'accepted'=>1,
-                        'snapshot'=>\local_connectattendance\schedule::snapshot($w)]),'بله، تأیید و مشاهده','post').'</dialog>';
+                    '<div class="lca-confirm-actions"><button type="button" class="btn btn-outline-secondary" data-close autofocus>خیر</button>';
+                $confirm = ['session'=>$k,'confirmhours'=>1,'accepted'=>1,
+                    'snapshot'=>\local_connectattendance\schedule::snapshot($w)];
+                $action .= $OUTPUT->single_button($url($confirm+['staylist'=>1]),'تأیید','post').
+                    $OUTPUT->single_button($url($confirm+['status'=>-1,'q'=>'']),'تأیید و مشاهده','post').'</div></dialog>';
             }
         }
         $table->data[] = [$date($s['a']),$s['b']?'پایان‌یافته':'<span class="lca-live">در حال برگزاری</span>',
             $clock($s['a']),$s['b']?$clock($s['b']):'—',$s['n'],
             $w ? $clock($w->timestart).' تا '.$clock($w->timeend) : 'ثبت نشده',
-            $source,$action];
+            html_writer::span($source,'',['id'=>'lca-session-'.$k]),$action];
     }
     echo html_writer::div(html_writer::table($table),'table-responsive');
 } else {

@@ -2,7 +2,7 @@
 defined('MOODLE_INTERNAL') || die();
 use local_connectattendance\schedule;
 
-function lca_hours_form($url,$s,$w,$prior,$modal=false,$manual=false) {
+function lca_hours_form($url,$s,$w,$prior,$modal=false,$manual=false,$temporary=false) {
     $plan = $w ?: schedule::plan($s,$prior);
     $breaks = json_decode($plan->breaktimes??'[]',true);
     $tz = new DateTimeZone('Asia/Tehran');
@@ -14,7 +14,7 @@ function lca_hours_form($url,$s,$w,$prior,$modal=false,$manual=false) {
     };
     $approval = schedule::pending($w) ? schedule::snapshot($w) : '';
     $html = '<form method="post" class="lca-fields lca-hours" action="'.$url->out().'">
-        <input type="hidden" name="sesskey" value="'.sesskey().'"><input type="hidden" name="save" value="1">'.
+        <input type="hidden" name="sesskey" value="'.sesskey().'"><input type="hidden" name="'.($temporary?'previewhours':'save').'" value="1">'.
         ($manual && $approval?'<input type="hidden" name="manual" value="1">':'').
         ($approval?'<input type="hidden" name="approval" value="'.$approval.'">':'').
         ($modal?'<input type="hidden" name="inline" value="1">':'').
@@ -32,13 +32,11 @@ function lca_hours_form($url,$s,$w,$prior,$modal=false,$manual=false) {
             $input('resume[]',$r,'پایان زنگ تفریح').'<button type="button" class="btn btn-link">حذف زنگ تفریح</button></div>';
     }
     return $html.'</div><button type="button" class="btn btn-outline-primary lca-add">افزودن زنگ تفریح</button>
-        <button class="btn btn-primary" type="submit">'.($approval && !$manual?'تأیید سیستم و مشاهده':'ثبت ساعت و محاسبه').'</button>
+        <button class="btn btn-primary" type="submit">'.($temporary?'محاسبهٔ موقت بدون ثبت':($approval && !$manual?'تأیید سیستم و مشاهده':'ثبت ساعت و محاسبه')).'</button>
         <div class="lca-hours-error" role="alert"></div></form>';
 }
 
-function lca_save_hours($cmid,$key,$s,$inline) {
-    global $USER;
-    $approval = optional_param('approval','',PARAM_ALPHANUM);
+function lca_read_hours($cmid,$key,$s) {
     $read = fn($v)=>schedule::read($s['a'],$v);
     $a = $read(required_param('start', PARAM_RAW_TRIMMED));
     $b = $read(required_param('end', PARAM_RAW_TRIMMED));
@@ -60,8 +58,16 @@ function lca_save_hours($cmid,$key,$s,$inline) {
     } catch (InvalidArgumentException $e) {
         throw new InvalidArgumentException('زمان زنگ‌های تفریح باید داخل کلاس و بدون هم‌پوشانی باشد.');
     }
-    $record = (object)['cmid'=>$cmid,'sessionkey'=>$key,'timestart'=>$a,'timeend'=>$b,'roomscoid'=>$s['sco'],
-        'breaktimes'=>json_encode($breaks),'registeredby'=>$USER->id,'systemapproved'=>0];
+    return (object)['cmid'=>$cmid,'sessionkey'=>$key,'timestart'=>$a,'timeend'=>$b,'roomscoid'=>$s['sco'],
+        'breaktimes'=>json_encode($breaks)];
+}
+
+function lca_save_hours($cmid,$key,$s,$inline) {
+    global $USER;
+    $approval = optional_param('approval','',PARAM_ALPHANUM);
+    $record = lca_read_hours($cmid,$key,$s);
+    $record->registeredby = $USER->id;
+    $record->systemapproved = 0;
     if (schedule::store($record,!$inline || $approval!=="",false,$approval ?: null,!$inline && optional_param('manual',0,PARAM_BOOL))!==$record) {
         throw new InvalidArgumentException('ساعت این جلسه قبلاً ثبت شده است. پیش‌نمایش را تازه کنید.');
     }

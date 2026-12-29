@@ -47,6 +47,9 @@ foreach ($missing as $k=>$message) {
 foreach ($errors as $message) {
     $summary[] = ['هشدار',$message];
 }
+if ($export && $token && !$temporary) {
+    redirect($url(['previewid'=>'']),'ساعت موقت منقضی شده یا ساعت رسمی تغییر کرده است. گزارش را دوباره بررسی کنید.');
+}
 if ($export && $key && isset($coverageissues[$key])) {
     redirect($url(),$coverageissues[$key]);
 }
@@ -58,15 +61,16 @@ if ($export && ($key || $uid)) {
     foreach ($missing as $k=>$message) {
         $times[] = $sessions[$k]['a'];
     }
-    $filename = lca_filename(format_string($course->fullname),format_string($cm->name),
+    $filename = ($temporary?'موقت - ':'').lca_filename(format_string($course->fullname),format_string($cm->name),
         $times ?: array_column($visible,'a'),$date);
     $gapcolumn = array_search('زمان قطعی',$head,true);
     array_splice($head,$gapcolumn,1);
     foreach ($body as $i=>$line) {
         array_splice($body[$i],$gapcolumn,1);
     }
-    lca_export([['حضور',$head,$body],['اتصال‌ها',['تاریخ','نام کاربری','ورود','خروج','مدت خام'],$details],
-        ['خلاصه',['وضعیت در نتایج فیلترشده','تعداد یا توضیح'],$summary]],$colors,$filename);
+    $book = \local_connectattendance\register_book::course([['حضور',$head,$body],['اتصال‌ها',['تاریخ','نام کاربری','ورود','خروج','مدت خام'],$details],
+        ['خلاصه',['وضعیت در نتایج فیلترشده','تعداد یا توضیح'],$summary]],mb_substr($filename,0,-5));
+    lca_send_book($book,$filename);
 }
 $PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122321]));
 if (!$key && !$uid) {
@@ -84,7 +88,7 @@ $link = fn($href,$text)=>html_writer::link($href,$text,['class'=>'btn btn-outlin
 if ($key || $uid) {
     echo $link($url(['session'=>'','student'=>0,'status'=>-1,'q'=>'']),'بازگشت به فهرست جلسات');
 }
-if ($can('refresh')) {
+if ($edit) {
     echo $link($url(['refresh'=>1,'sesskey'=>sesskey()]),'بازخوانی از ادوبی');
 }
 echo '<p>زمان تهران · '.$date($now).' · '.$clock($now).' | فقط حضور آنلاین</p>';
@@ -98,8 +102,9 @@ if ($key) {
 $select = function($field,$label,$options,$value) {
     echo '<label>'.$label.html_writer::select($options,$field,$value,false,['class'=>'form-select']).'</label>';
 };
-if ($can('individual')) {
-    $select('student','گزارش فردی',[0=>'همه افراد']+$people,$uid);
+$select('student','گزارش فردی',[0=>'همه افراد']+$people,$uid);
+if ($temporary) {
+    echo html_writer::empty_tag('input',['type'=>'hidden','name'=>'previewid','value'=>$token]);
 }
 if (!$key) {
     if ($uid) {
@@ -153,11 +158,13 @@ if (!$key && !$uid) {
             $source = 'تأیید شده توسط '.
                 (isset($editors[$by]) ? s($editors[$by]->firstname.' '.$editors[$by]->lastname) : 'کاربر ناشناس');
         }
-        $action = html_writer::link($sessionurl($k),$w?'مشاهده':'تعیین ساعت',
+        $action = html_writer::link($sessionurl($k),$w?'مشاهده':($edit?'تعیین ساعت':'تعیین ساعت موقت'),
             ['class'=>'btn btn-outline-primary lca-session-action '.($w?'lca-view':'lca-set')]);
         if (\local_connectattendance\schedule::pending($w)) {
-            $action = 'در انتظار تأیید';
-            if ($can('edit')) {
+            if (empty($cfg->includepending)) {
+                $action = 'در انتظار تأیید';
+            }
+            if ($edit) {
                 $dialog = 'lca-confirm-'.(int)$w->id;
                 $action = '<div class="lca-hour-actions">'.
                     html_writer::link($url(['session'=>$k,'status'=>-1,'q'=>'','manual'=>1]),'تعیین ساعت',['class'=>'btn btn-outline-primary lca-session-action lca-set']).
@@ -199,10 +206,17 @@ if (!$key && !$uid) {
         }
         if ($w) {
             $net = $w->timeend-$w->timestart-array_sum(array_map(fn($pair)=>$pair[1]-$pair[0],$savedbreaks));
-            echo '<p>ساعت رسمی · '.$clock($w->timestart).' تا '.$clock($w->timeend).
+            echo '<p>'.($temporary?'ساعت موقت':'ساعت رسمی').' · '.$clock($w->timestart).' تا '.$clock($w->timeend).
                 ' | زنگ تفریح · '.$breaklabel($savedbreaks).' | کل زمان آموزشی · '.lca_duration($net).'</p>';
         }
-        if ($can('edit')) {
+        if (!$edit && (!$w || $temporary)) {
+            echo '<p>ساعت و زنگ‌های تفریح موقت فقط برای گزارش و اکسل شما استفاده می‌شوند و تا ۳۰ دقیقه در همین نشست قابل استفاده‌اند. ساعت رسمی کلاس تغییر نمی‌کند.</p>';
+            echo lca_hours_form($url(),$s,$temporary,null,false,false,true);
+            if (!$w && empty($coverageissues[$key])) {
+                unset($missing[$key]);
+            }
+        }
+        if ($edit) {
             $proposal = $w ? null : \local_connectattendance\schedule::suggest($s,$windows,$sessions,count($rooms)===1);
             echo lca_hours_form($url(),$s,$w,$proposal,false,optional_param('manual',0,PARAM_BOOL));
             if ((!$w || \local_connectattendance\schedule::excluded($w,$cfg)) && empty($coverageissues[$key])) {
@@ -225,9 +239,7 @@ if (!$key && !$uid) {
             }
             echo '</div>';
         }
-        if ($can('export')) {
-            echo $link($url(['xlsx'=>1,'sesskey'=>sesskey()]),'دریافت اکسل');
-        }
+        echo $link($url(['xlsx'=>1,'sesskey'=>sesskey()]),'دریافت اکسل');
         echo '</div><div class="table-responsive"><table class="table"><thead><tr>';
         $displayhead = ['نقش','نام','نام خانوادگی','تأخیر','تعجیل','حضور مفید','درصد'];
         if (!$key) {

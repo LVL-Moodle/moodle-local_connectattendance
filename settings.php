@@ -1,17 +1,18 @@
 <?php
 defined('MOODLE_INTERNAL') || die();
-if ($hassiteconfig) {
+if ($hassiteconfig || has_capability('local/connectattendance:settings',context_system::instance())) {
     $p = 'local_connectattendance';
-    $settings = new \local_connectattendance\settings_page($p, get_string('pluginname', $p));
+    $settings = new \local_connectattendance\settings_page($p, get_string('pluginname', $p),'local/connectattendance:settings');
     $ADMIN->add('localplugins', $settings);
     $ADMIN->add('localplugins', new admin_externalpage('local_connectattendance_panel',
         'گزارش تجمیعی حضور و غیاب',new moodle_url('/local/connectattendance/panel.php')));
     foreach (['register'=>'سیاهه و کیفیت حضور دانش‌آموزان','student'=>'جزئیات مشکلات حضور دانش‌آموزان'] as $path=>$title) {
         $ADMIN->add('localplugins',new admin_externalpage($p.'_'.$path,$title,new moodle_url('/local/connectattendance/'.$path.'.php')));
     }
+    $reviewurl = new moodle_url('/local/connectattendance/review.php');
+    $ADMIN->add('localplugins',new admin_externalpage('local_connectattendance_review','بازبینی تمام ساعت‌های رسمی',
+        $reviewurl,'local/connectattendance:settings'));
     if (is_siteadmin()) {
-        $reviewurl = new moodle_url('/local/connectattendance/review.php');
-        $ADMIN->add('localplugins',new admin_externalpage('local_connectattendance_review','بازبینی تمام ساعت‌های رسمی',$reviewurl));
         $updateurl = new moodle_url('/local/connectattendance/updates.php');
         $ADMIN->add('localplugins', new admin_externalpage('local_connectattendance_updates',
             'به‌روزرسانی گزارش حضور و غیاب', $updateurl));
@@ -41,12 +42,10 @@ if ($hassiteconfig) {
         $settings->add(new admin_setting_configcheckbox($p.'/includepending','احتساب ساعت‌های سیستمی تأییدنشده در گزارش‌ها',
             'پیش‌فرض خاموش است و تأیید یک نفر لازم است. در حالت روشن، پیشنهادهای سیستم در همهٔ گزارش‌ها و اکسل محاسبه می‌شوند. '.
             'این گزینه تأیید انسانی ثبت نمی‌کند و بازبینی همچنان می‌تواند پیشنهاد را تغییر دهد یا حذف کند.',0));
-        if (is_siteadmin()) {
-            $settings->add(new admin_setting_heading($p.'/review','',
+        $settings->add(new admin_setting_heading($p.'/review','',
                 '<div id="lca-review"><h4>بازبینی ساعت‌های رسمی</h4>'.
                 'ابتدا تغییرات صفحه را ذخیره کنید، سپس بازبینی را بزنید. بازبینی فقط جلسات بدون ساعت و پیشنهادهای تأییدنشده را بررسی و پیشنهادهای نامنطبق را حذف می‌کند.<br>'.
                 html_writer::link($reviewurl,'بازبینی تمام ساعت‌های رسمی',['class'=>'btn btn-outline-primary']).'</div>'));
-        }
         $settings->add(new admin_setting_heading($p.'/graceoptions','ارفاق تأخیر و تعجیل',''));
         foreach (['lategrace'=>'تأخیر','earlygrace'=>'تعجیل'] as $key=>$label) {
             $settings->add(new admin_setting_configselect("$p/$key", "نادیده گرفتن $label تا (دقیقه)",
@@ -66,9 +65,27 @@ if ($hassiteconfig) {
                 $max===100 ? 'چهار حد نصاب را به ترتیب نزولی و متفاوت انتخاب کنید. کمتر از حد حضور ناکافی، غیبت است.' : 'صفر یعنی کش غیرفعال.',
                 $default, array_combine(range($max===100?1:0,$max),range($max===100?1:0,$max))));
         }
-        $settings->add(new admin_setting_heading($p.'/roles', 'دسترسی گزارش',
-            'معلمان و مدیران به‌صورت پیش‌فرض گزارش کلاس را می‌بینند. دسترسی گزارش تجمیعی و ویرایش ساعت جداست. برای هر نقش ابتدا مشاهده گزارش و سپس مجوزهای مورد نیاز را در '.
-            html_writer::link(new moodle_url('/admin/roles/manage.php'), 'تعریف نقش‌ها').' با جستجوی local/connectattendance فعال کنید.'));
+        $settings->add(new admin_setting_heading($p.'/roles', 'دسترسی‌ها',
+            'تیک‌ها مستقیماً مجوز نقش‌های مودل را تغییر می‌دهند. محدودیت‌های شاخه، درس و گروه باقی می‌مانند. مدیر اصلی سایت همیشه دسترسی دارد. '.
+            'برای سه مجوز اول، داشتن نقش مجاز یا تطبیق کامل موقعیت کافی است. هر موقعیت را در یک خط بنویسید. '.
+            'اگر کاربر امکان ویرایش پروفایل خودش را دارد، ورود از طریق موقعیت فقط با قفل بودن فیلد department در روش احراز هویت او فعال است.'));
+        $rolelabels = [];
+        foreach (role_get_names(context_system::instance(),ROLENAME_BOTH) as $role) {
+            $rolelabels[$role->id] = s($role->localname);
+        }
+        foreach ([
+            'view'=>'دکمهٔ سبز، مشاهدهٔ جلسه و گزارش فردی همان درس، تعیین موقت ساعت برای جلسهٔ بدون ساعت و دانلود اکسل.',
+            'edit'=>'همهٔ امکانات گزارش درس، به‌علاوهٔ ثبت، ویرایش و تأیید دائمی ساعت و بازخوانی از ادوبی.',
+            'panel'=>'پنل تجمیعی و هر دو سیاههٔ جمعی و فردی همراه دانلود اکسل، در محدودهٔ دسترسی به درس‌ها.',
+            'settings'=>'مدیریت پارامترها، بازبینی ساعت‌ها و دسترسی‌های افزونه در سطح سایت. این نقش می‌تواند مجوزهای افزونه را به دیگران هم بدهد.',
+        ] as $permission=>$help) {
+            $label = get_string('connectattendance:'.$permission,$p);
+            $settings->add(new \local_connectattendance\role_setting($permission,$label,$help,$rolelabels));
+            if ($permission!=='settings') {
+                $settings->add(new admin_setting_configtextarea($p.'/departments'.$permission,'موقعیت‌های مجاز برای «'.$label.'»',
+                    'مطابقت با فیلد استاندارد موقعیت (department). برای حذف این مسیر دسترسی، فهرست را خالی کنید.','',PARAM_TEXT,42,3));
+            }
+        }
     }
     if (is_siteadmin()) {
         if ($ADMIN->fulltree) {

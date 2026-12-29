@@ -4,9 +4,7 @@ use local_connectattendance\task\review_hours;
 require_once(__DIR__.'/../../config.php');
 require_once($CFG->libdir.'/adminlib.php');
 admin_externalpage_setup('local_connectattendance_review');
-if (!is_siteadmin()) {
-    throw new moodle_exception('nopermissions','error','','بازبینی ساعت‌ها');
-}
+require_capability('local/connectattendance:settings',context_system::instance());
 $url = new moodle_url('/local/connectattendance/review.php');
 $p = 'local_connectattendance';
 $margin = schedule::margin();

@@ -37,14 +37,23 @@ $limit = max(0,(int)($cfg->participantlimit??5));
 $fmt = new IntlDateFormatter('fa_IR@calendar=persian',0,0,'Asia/Tehran',IntlDateFormatter::TRADITIONAL,'EEEE d MMMM yyyy');
 $date = fn($t)=>$fmt->format($t);
 $clock = fn($t)=>(new DateTimeImmutable('@'.$t))->setTimezone(new DateTimeZone('Asia/Tehran'))->format('H:i');
-$cap = 'local/connectattendance:';
+
 $deny = function() {
     throw new moodle_exception('nopermissions','error','','گزارش تجمیعی');
 };
 $cats = $branches = [];
+// A role assigned in a course has no grants on its parent category.
+$coursecats = [];
+if (!is_siteadmin()) {
+    foreach (enrol_get_my_courses('id,category') as $enrolled) {
+        if (has_capability('local/connectattendance:panel',context_course::instance($enrolled->id))) {
+            $coursecats[$enrolled->category] = true;
+        }
+    }
+}
 foreach ($DB->get_records('course_categories',[], 'sortorder','id,name,path,visible') as $cat) {
     $ctx = context_coursecat::instance($cat->id);
-    if (has_capability($cap.'panel',$ctx) && ($cat->visible || has_capability('moodle/category:viewhiddencategories',$ctx))) {
+    if ((isset($coursecats[$cat->id]) || \local_connectattendance\permissions::allows('panel',$ctx)) && ($cat->visible || has_capability('moodle/category:viewhiddencategories',$ctx))) {
         $cats[$cat->id] = $cat;
     }
 }
@@ -92,19 +101,13 @@ foreach ($DB->get_records_sql($sql,$args) as $course) {
     }
     foreach (get_fast_modinfo($course)->get_instances_of('adobeconnect') as $cm) {
         $ctx = context_module::instance($cm->id);
-        if (!$cm->uservisible || !has_capability($cap.'view',$ctx) || !has_capability($cap.'panel',$ctx)) {
+        if (!$cm->uservisible || !\local_connectattendance\permissions::allows('panel',$ctx)) {
             continue;
         }
         $courses[$course->id] = $branches[$course->category].' / '.$course->fullname.' (#'.$course->id.')';
         if ($selected && !in_array($course->id,$selected)) {
             continue;
         }
-        $allowed = has_capability($cap.'individual',$ctx);
-        if ($special && (!has_capability($cap.'export',$ctx) || ($personal && !$allowed))) {
-            continue;
-        }
-        $individual = $individual && $allowed;
-        $canexport = $canexport && has_capability($cap.'export',$ctx);
         $roster = lca_roster($cm,$course,$ctx);
         foreach ($roster['activityrooms'] as $room) {
             if ($special) {
@@ -123,10 +126,8 @@ foreach ($DB->get_records_sql($sql,$args) as $course) {
                     }
                 }
             }
-            if ($allowed) {
-                foreach ($room['members'] as $member) {
-                    $people[$member] = $roster['names'][$member];
-                }
+            foreach ($room['members'] as $member) {
+                $people[$member] = $roster['names'][$member];
             }
         }
         $activities[$cm->id] = compact('course','cm','roster');
@@ -213,7 +214,7 @@ if ($run && !$error) {
                         continue;
                     }
                     if ($special) {
-                        $pending[count($issues)] = [$s,has_capability($cap.'edit',context_module::instance($cmid)),null,$w];
+                        $pending[count($issues)] = [$s,\local_connectattendance\permissions::allows('edit',context_module::instance($cmid)),null,$w];
                     }
                     $warn('پیشنهاد سیستم در انتظار تأیید');
                     continue;
@@ -222,7 +223,7 @@ if ($run && !$error) {
                     $saved[$key] = $w;
                 } else {
                     if ($special) {
-                        $pending[count($issues)] = [$s,has_capability($cap.'edit',context_module::instance($cmid)),
+                        $pending[count($issues)] = [$s,\local_connectattendance\permissions::allows('edit',context_module::instance($cmid)),
                             \local_connectattendance\schedule::suggest($s,$templates,$sessions,count($roster['rooms'])===1),null];
                     }
                     $warn('ساعت رسمی ثبت نشده');

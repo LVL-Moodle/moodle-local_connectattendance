@@ -63,7 +63,7 @@ final class register_book {
         $sheet->getSheetView()->setZoomScale(85);
     }
 
-    private static function table($sheet,$name,$headers,$start,$data,$widths) {
+    private static function table($sheet,$name,$headers,$start,$data,$widths,$numbered=true) {
         $last = Coordinate::stringFromColumnIndex(count($headers));
         $end = $start+max(1,count($data));
         self::row($sheet,$start,$headers);
@@ -77,7 +77,9 @@ final class register_book {
         foreach ($data as $i=>$row) {
             $n = $start+1+$i;
             self::row($sheet,$n,$row);
-            $sheet->setCellValue('A'.$n,$formula);
+            if ($numbered) {
+                $sheet->setCellValue('A'.$n,$formula);
+            }
         }
         $table = new Table("A$start:$last$end",$name);
         $table->getStyle()->setTheme('TableStyleLight14')->setShowRowStripes(true);
@@ -93,7 +95,8 @@ final class register_book {
         foreach ($colors as $parity=>$color) {
             $stripe = new Conditional();
             $stripe->setConditionType(Conditional::CONDITION_EXPRESSION);
-            $stripe->addCondition('MOD($A'.($start+1).',2)='.$parity);
+            $sequence = $numbered ? '$A'.($start+1) : 'SUBTOTAL(103,$A$'.($start+1).':$A'.($start+1).')';
+            $stripe->addCondition('MOD('.$sequence.',2)='.$parity);
             $fill = $stripe->getStyle()->getFill();
             $fill->setFillType('solid');
             $fill->getStartColor()->setRGB($color);
@@ -104,6 +107,55 @@ final class register_book {
         $sheet->freezePane('B'.($start+1));
         $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd(1,$start);
         $sheet->getStyle("A$start:$last$end")->getBorders()->getOutline()->setBorderStyle('thin');
+    }
+
+    public static function course(array $tables, string $caption): Spreadsheet {
+        $book = new Spreadsheet();
+        $widths = [[32,24,14,18,15,19,14,14,21,13,15,15,12,12,11,13,11,19],[32,21,16,16,15],[45,57]];
+        $inks = ['166534','28843D','996500','E46C0A','FF0000'];
+        foreach ($tables as $i=>[$title,$headers,$rows]) {
+            $sheet = $i ? $book->createSheet() : $book->getActiveSheet();
+            $sheet->setTitle($title);
+            $last = Coordinate::stringFromColumnIndex(count($headers));
+            $end = 3 + max(1,count($rows));
+            self::base($sheet,'گزارش حضور و غیاب · '.$title,$caption,$last,$end);
+            $sheet->getRowDimension(2)->setRowHeight(35);
+            $percent = array_search('درصد',$headers,true);
+            if ($percent!==false) {
+                foreach ($rows as $j=>$row) {
+                    $rows[$j][$percent] = $row[$percent]/100;
+                }
+                $col = Coordinate::stringFromColumnIndex($percent+1);
+                $sheet->getStyle($col.'4:'.$col.$end)->getNumberFormat()->setFormatCode('0%');
+            }
+            self::table($sheet,'CourseAttendance'.($i+1),$headers,3,$rows,$widths[$i],false);
+            $sheet->getStyle('A3:'.$last.'3')->getFont()->setBold(true);
+            foreach ($headers as $j=>$label) {
+                $group = match($label) {
+                    'شروع محاسبه','پایان محاسبه','زنگ تفریح','مدت مبنا','ورود','خروج','مدت خام'=>'FFE699',
+                    'تأخیر','تعجیل','تعداد قطعی','اولین ورود مؤثر','آخرین خروج مؤثر'=>'F8CBAD',
+                    'وضعیت پذیرش','درصد','حضور مفید'=>'A9D08E',
+                    default=>'C6E0B4',
+                };
+                $sheet->getStyle([$j+1,3])->getFill()->setFillType('solid')->getStartColor()->setRGB($group);
+            }
+            foreach ($rows as $j=>$row) {
+                $n = 4+$j;
+                $sheet->getRowDimension($n)->setRowHeight($i===2 ? 44 : 35);
+                if ($i===1) {
+                    continue;
+                }
+                $value = $i===0 ? end($row) : $row[0];
+                foreach (calculator::LABELS as $level=>$label) {
+                    if (($i===0 && str_starts_with($value,$label)) || ($i===2 && str_ends_with($value,' · '.$label))) {
+                        $sheet->getStyle(($i===0?$last:'A').$n)->getFont()->setBold(true)->getColor()->setRGB($inks[$level]);
+                        break;
+                    }
+                }
+            }
+        }
+        $book->setActiveSheetIndex(0);
+        return $book;
     }
 
     public static function build(array $students,array $records,string $period,bool $individual,callable $date): Spreadsheet {

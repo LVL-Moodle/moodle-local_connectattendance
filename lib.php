@@ -4,7 +4,7 @@ defined('MOODLE_INTERNAL') || die();
 function local_connectattendance_before_footer() {
     global $PAGE;
     if ($PAGE->pagetype !== 'mod-adobeconnect-view' || !$PAGE->cm ||
-            !has_capability('local/connectattendance:view', context_module::instance($PAGE->cm->id))) {
+            !\local_connectattendance\permissions::course(context_module::instance($PAGE->cm->id))) {
         return;
     }
     $url = new moodle_url('/local/connectattendance/index.php', ['id'=>$PAGE->cm->id]);

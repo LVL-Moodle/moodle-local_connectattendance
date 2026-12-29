@@ -17,9 +17,7 @@ function local_connectattendance_staff_defaults() {
             $staff = in_array(trim($role->name),$names,true) || in_array($role->shortname,$names,true);
         }
         if ($staff) {
-            foreach (['view','individual','export'] as $name) {
-                assign_capability('local/connectattendance:'.$name,CAP_ALLOW,$role->id,$system,false);
-            }
+            assign_capability('local/connectattendance:view',CAP_ALLOW,$role->id,$system,false);
         }
     }
 }

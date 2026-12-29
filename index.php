@@ -18,8 +18,10 @@ $course = get_course($cm->course);
 require_login($course, true, $cm);
 $ctx = context_module::instance($id);
 $cm = get_fast_modinfo($course)->get_cm($id);
-require_capability('local/connectattendance:view', $ctx);
-$can = fn($name) => has_capability('local/connectattendance:'.$name,$ctx);
+$edit = \local_connectattendance\permissions::allows('edit',$ctx);
+if (!$edit && !\local_connectattendance\permissions::allows('view',$ctx)) {
+    throw new moodle_exception('nopermissions','error','','دیدن گزارش یک درس');
+}
 $checking = optional_param('checkcoverage',0,PARAM_BOOL);
 if ($checking) {
     require_sesskey();
@@ -54,18 +56,23 @@ try {
 } catch (InvalidArgumentException $e) {
     $dateerror = 'تاریخ شمسی معتبر نیست. سال را انتخاب کنید و روز و ماه را بررسی کنید.';
 }
-if ($uid) {
-    require_capability('local/connectattendance:individual',$ctx);
+$preview = optional_param('previewhours',0,PARAM_BOOL);
+$token = optional_param('previewid','',PARAM_ALPHANUM);
+if (($save || $refresh || optional_param('confirmhours',0,PARAM_BOOL)) && !$edit) {
+    throw new moodle_exception('nopermissions','error','','تعیین و تأیید ساعت رسمی');
 }
-foreach (['refresh'=>$refresh,'edit'=>$save,'export'=>$export] as $cap=>$requested) {
-    if ($requested) {
-        require_capability('local/connectattendance:'.$cap,$ctx);
-        require_sesskey();
-    }
+if ($save || $refresh || $export || $preview) {
+    require_sesskey();
 }
 $base = '/local/connectattendance/index.php';
 $args = ['id'=>$id,'session'=>$key,'student'=>$uid] + compact('state','sort','showall','order','official') + $datefields + ['q'=>$search,'status'=>$filter];
-$url = fn($extra=[]) => new moodle_url($base,$extra+$args);
+$url = function($extra=[]) use ($base,&$args) {
+    $params = $extra+$args;
+    if (empty($params['session'])) {
+        unset($params['previewid']);
+    }
+    return new moodle_url($base,$params);
+};
 $PAGE->set_url($url());
 $PAGE->set_context($ctx);
 $PAGE->set_title('گزارش حضور و غیاب');
@@ -138,7 +145,6 @@ $windows = $DB->get_records('local_connectattendance',['cmid'=>$id]);
 $hours = array_column($windows,'id','sessionkey');
 require_once(__DIR__.'/hours.php');
 if (data_submitted() && optional_param('confirmhours',0,PARAM_BOOL)) {
-    require_capability('local/connectattendance:edit',$ctx);
     require_sesskey();
     $w = $windows[$hours[$key]??0] ?? null;
     if (empty($_POST['accepted']) || !isset($sessions[$key]) || !\local_connectattendance\schedule::pending($w)) {
@@ -192,9 +198,34 @@ if ($save && data_submitted()) {
     }
     $errors[] = $problem;
 }
+// A temporary window is scoped to this login and session. Never pass it to the scheduler.
+$temporary = null;
+if (!$edit && $key && isset($sessions[$key]) && !isset($hours[$key]) && ($preview || $token)) {
+    $drafts = array_filter($SESSION->lca_previews ?? [],fn($item)=>$item['expires']>$now && $item['user']==$USER->id);
+    if ($preview && data_submitted()) {
+        try {
+            $temporary = lca_read_hours($id,$key,$sessions[$key]);
+            $token = bin2hex(random_bytes(16));
+            $drafts[$token] = ['user'=>$USER->id,'expires'=>$now+1800,'window'=>$temporary];
+            $SESSION->lca_previews = array_slice($drafts,-20,null,true);
+        } catch (InvalidArgumentException $e) {
+            $errors[] = $e->getMessage();
+        }
+    } else if (isset($drafts[$token])) {
+        $candidate = $drafts[$token]['window'];
+        if ($candidate->cmid==$id && $candidate->sessionkey===$key) {
+            $temporary = $candidate;
+        }
+    }
+    if ($temporary) {
+        $args['previewid'] = $token;
+    } else if ($token) {
+        $errors[] = 'گزارش موقت منقضی شده است. ساعت را دوباره وارد کنید.';
+    }
+}
 $templates = $windows;
 foreach ($sessions as $k=>$s) {
-    if (isset($hours[$k]) || !$s['b'] || ($key && $key!==$k)) {
+    if ($temporary || $preview || $token || isset($hours[$k]) || !$s['b'] || ($key && $key!==$k)) {
         continue;
     }
     $auto = \local_connectattendance\schedule::automatic($id,$k,$s,$templates,$sessions,count($rooms)===1);
@@ -202,6 +233,10 @@ foreach ($sessions as $k=>$s) {
         $windows[$auto->id] = $auto;
         $hours[$k] = $auto->id;
     }
+}
+if ($temporary) {
+    $windows[-1] = $temporary;
+    $hours[$key] = -1;
 }
 $visible = [];
 if (!$key && !$uid && $order==='old') {

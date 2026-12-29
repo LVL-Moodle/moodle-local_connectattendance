@@ -18,6 +18,7 @@ jobs:
           php tests/schedule.php
           php tests/approval.php
           php tests/coverage.php
+          php tests/permissions.php
       - name: Build and publish
         env:
           GH_TOKEN: ${{ github.token }}

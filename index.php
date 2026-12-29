@@ -1,5 +1,6 @@
 <?php
 use local_connectattendance\source;
+use local_connectattendance\coverage;
 use local_connectattendance\calculator;
 
 require_once('../../config.php');
@@ -19,6 +20,12 @@ $ctx = context_module::instance($id);
 $cm = get_fast_modinfo($course)->get_cm($id);
 require_capability('local/connectattendance:view', $ctx);
 $can = fn($name) => has_capability('local/connectattendance:'.$name,$ctx);
+$checking = optional_param('checkcoverage',0,PARAM_BOOL);
+if ($checking) {
+    require_sesskey();
+    $requested = array_slice(optional_param_array('keys',[],PARAM_ALPHANUM),0,12);
+    \core\session\manager::write_close();
+}
 $key = optional_param('session','',PARAM_ALPHANUM);
 $uid = optional_param('student',0,PARAM_INT);
 $state = optional_param('state','',PARAM_ALPHA);
@@ -89,13 +96,42 @@ foreach ($roster['activityrooms'] as ['room'=>$room,'gid'=>$gid,'members'=>$memb
     }
     try {
         // Only a completed-only listing can reuse an older snapshot without missing newly opened rooms.
-        $list = $api->sessions((int)$room->meetingscoid, ($state==='done' && !$key && !$uid) ? 60*($cfg->minutes??15) : 0);
+        $list = $api->sessions((int)$room->meetingscoid, ($checking || ($state==='done' && !$key && !$uid)) ? 60*($cfg->minutes??15) : 0);
         foreach ($list as $k=>$s) {
             $sessions[$k] = $s + ['members'=>$members,'room'=>$gid ? groups_get_group_name($gid) : $cm->name];
         }
     } catch (Throwable $e) {
         $errors[] = 'دریافت فهرست جلسات از ادوبی ناموفق بود. اتصال و دسترسی گزارش را بررسی کنید.';
     }
+}
+$coverageissues = [];
+$check = function($k,$s) use ($api,$cfg,$roster,&$coverageissues) {
+    try {
+        $events = $api->events($k,$s,DAYSECS*($cfg->days??30));
+        if ($s['b'] && ($warning = coverage::warning($s['members'],$roster,$events,$cfg))) {
+            $coverageissues[$k] = $warning;
+        }
+        return $events;
+    } catch (UnexpectedValueException $e) {
+        $coverageissues[$k] = 'دادهٔ ناکافی · تعداد سوابق دریافتی از تعداد شرکت‌کنندگان اعلام‌شده کمتر است یا هیچ سابقه‌ای وجود ندارد.';
+        return [];
+    } catch (Throwable $e) {
+        $coverageissues[$k] = 'دریافت سوابق کامل جلسه ممکن نشد. گزارش محاسبه نشد. بازخوانی از ادوبی را امتحان کنید.';
+        return [];
+    }
+};
+if ($checking) {
+    $results = [];
+    foreach ($requested as $k) {
+        if (!empty($sessions[$k]['b'])) {
+            $check($k,$sessions[$k]);
+            $results[$k] = $coverageissues[$k] ?? '';
+        }
+    }
+    $api->close();
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($results);
+    exit;
 }
 uasort($sessions,fn($x,$y)=>$y['a']<=>$x['a']);
 $windows = $DB->get_records('local_connectattendance',['cmid'=>$id]);
@@ -185,6 +221,11 @@ foreach ($sessions as $k=>$s) {
     if (!$uid && !$key) {
         continue;
     }
+    $events = $check($k,$s);
+    if (isset($coverageissues[$k])) {
+        $missing[$k] = $coverageissues[$k];
+        continue;
+    }
     $w = $windows[$hours[$k]??0] ?? null;
     if (!$w) {
         $missing[$k] = 'ساعت رسمی وارد نشده است. برای محاسبه، ساعت جلسه را ثبت کنید.';
@@ -201,10 +242,6 @@ foreach ($sessions as $k=>$s) {
         continue;
     }
     try {
-        $events = $api->events($k,$s,DAYSECS*($cfg->days??30));
-        if ($s['b'] && !array_intersect_key($events,$duplicates)) {
-            throw new RuntimeException();
-        }
         $breaks = json_decode($w->breaktimes ?? '[]',true);
         $teaching = \local_connectattendance\lesson::window($s['members'],$users,$logins,$duplicates,
             $events,$start,$end,$limits,$breaks);

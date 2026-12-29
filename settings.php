@@ -2,7 +2,7 @@
 defined('MOODLE_INTERNAL') || die();
 if ($hassiteconfig) {
     $p = 'local_connectattendance';
-    $settings = new admin_settingpage($p, get_string('pluginname', $p));
+    $settings = new \local_connectattendance\settings_page($p, get_string('pluginname', $p));
     $ADMIN->add('localplugins', $settings);
     $ADMIN->add('localplugins', new admin_externalpage('local_connectattendance_panel',
         'گزارش تجمیعی حضور و غیاب',new moodle_url('/local/connectattendance/panel.php')));
@@ -25,8 +25,11 @@ if ($hassiteconfig) {
             'حد نصاب شرکت‌کنندگان جلسات پایان‌یافته',
             'فقط جلسات پایان‌یافته با تعداد بیشتر از این عدد نمایش داده می‌شوند. مثلاً با عدد ۵، جلسات ۶ نفره و بیشتر دیده می‌شوند. صفر محدودیت را برمی‌دارد. جلسات زنده همیشه از این شرط معاف‌اند.',
             5, PARAM_INT, 6));
+        $settings->add(new admin_setting_configselect($p.'/missingpct','حد مجاز اعضای بدون سابقهٔ ورود و خروج',
+            'اگر سهم اعضای بدون سابقهٔ قابل تطبیق از این حد بیشتر باشد، جلسهٔ پایان‌یافته از گزارش‌ها حذف می‌شود. مبنا همهٔ معلمان و دانش‌آموزان همان کلاس است. حضور کوتاه حتی با وضعیت غیبت، سابقه محسوب می‌شود. جلسهٔ کاملاً بدون داده همیشه کنار گذاشته می‌شود.',
+            -1,[-1=>'یک‌سوم (۳۳٫۳۳…٪)'] + array_map(fn($i)=>$i.'٪', range(0,100))));
         $state = \local_connectattendance\schedule::enabled() ? 'روشن' : 'خاموش';
-        $settings->add(new admin_setting_heading($p.'/officialoptions','ساعت رسمی و تأیید جلسات',
+        $settings->add(new admin_setting_heading($p.'/officialoptions','تنظیمات ساعت رسمی',
             'وضعیت ذخیره‌شدهٔ تعیین ساعت توسط سیستم · '.$state));
         $settings->add(new \local_connectattendance\autohours_setting($p.'/autohours','تعیین ساعت رسمی توسط سیستم',
             'برای هر جلسه پایان‌یافته بدون ساعت رسمی، سیستم همه هفته‌های قبل و بعد در همان روز هفته، فعالیت و اتاق را بررسی می‌کند. '.
@@ -56,7 +59,7 @@ if ($hassiteconfig) {
                   'days'=>['اعتبار کش ریز حضور به روز',30],
                   'minutes'=>['اعتبار فهرست جلسات به دقیقه',15]] as $key => [$title,$default]) {
             if ($key==='days') {
-                $settings->add(new admin_setting_heading($p.'/cacheoptions','مدت نگهداری اطلاعات در کش',''));
+                $settings->add(new admin_setting_heading($p.'/cacheoptions','تنظیمات کش',''));
             }
             $max = ['days'=>90,'minutes'=>1440][$key] ?? 100;
             $settings->add(new admin_setting_configselect("$p/$key", $title,

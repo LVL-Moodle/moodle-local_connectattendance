@@ -93,6 +93,9 @@ final class source {
             $active = $active || $open;
             $data[$login][] = [$in,$out,$open];
         }
+        if ($s['b'] && (!$data || count($data)<$s['n'])) {
+            throw new \UnexpectedValueException('Incomplete attendance records');
+        }
         if (!$data || (!$s['b'] && !$active) || count($data) < $s['n']) {
             throw new \RuntimeException();
         }

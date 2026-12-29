@@ -5,7 +5,7 @@ defined('MOODLE_INTERNAL') || die();
 final class autohours_setting extends \admin_setting_configcheckbox {
     public function output_html($data, $query='') {
         global $PAGE;
-        $PAGE->requires->js(new \moodle_url('/local/connectattendance/hoursettings.js',['v'=>2026122328]));
+        $PAGE->requires->js(new \moodle_url('/local/connectattendance/hoursettings.js',['v'=>2026122329]));
         return parent::output_html($data,$query);
     }
 

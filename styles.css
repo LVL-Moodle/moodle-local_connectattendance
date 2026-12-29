@@ -97,15 +97,20 @@
 .lca .lca-fields .lca-clock input:focus { background:#397fe325!important; outline:none; }
 
 .lca .lca-hour-actions { display:grid; justify-items:center; gap:.35rem; width:max-content; margin:auto; }
-.lca .btn.lca-session-action {
-    color:#124cb5; border:1px solid currentColor; background:#fff; padding:.35rem .8rem;
-    white-space:nowrap; text-align:center; text-decoration:none; width:max-content;
-}
-.lca .btn.lca-session-action.lca-view { color:#137440; }
-.lca .btn.lca-session-action.lca-approve { background:#ffedd5; }
-.lca .btn.lca-session-action:is(:hover,:focus-visible) { box-shadow:0 0 0 2px currentColor; }
-
 .lca .lca-confirm-actions { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; justify-content:flex-end; }
 .lca .lca-confirm-actions form { margin:0; }
 .lca [id^="lca-session-"] { scroll-margin-block-start:30vh; }
-.lca .btn.lca-session-action.lca-set { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; width:7.5rem; height:2.5rem; }
+
+.lca .btn.lca-session-action { background:transparent; white-space:nowrap; border-color:currentColor; }
+.lca .btn.lca-session-action.lca-view { color:#137440; }
+.lca .btn.lca-session-action.lca-insufficient { color:#bc2634; }
+.lca.lca-dark .btn.lca-session-action.lca-view { color:#72e5a3; }
+.lca.lca-dark .btn.lca-session-action.lca-insufficient { color:#ff919a; }
+.lca .btn.lca-session-action.lca-set { color:#124cb5; }
+.lca.lca-dark .btn.lca-session-action.lca-set { color:#94beff; }
+.lca .btn.lca-session-action.lca-approve { color:#124cb5; background:#ffedd5; }
+.lca .btn.lca-session-action:is(:hover,:focus-visible) { box-shadow:0 0 0 1px currentColor; }
+.lca-settings details { border-bottom:1px solid #8885; }
+.lca-settings summary { display:list-item; list-style:revert; cursor:pointer; padding:1rem .5rem; font-weight:600; font-size:1.1rem; }
+.lca-settings summary::marker { color:currentColor; }
+.lca-settings details[open] > summary { margin-bottom:.6rem; }

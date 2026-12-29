@@ -47,6 +47,9 @@ foreach ($missing as $k=>$message) {
 foreach ($errors as $message) {
     $summary[] = ['هشدار',$message];
 }
+if ($export && $key && isset($coverageissues[$key])) {
+    redirect($url(),$coverageissues[$key]);
+}
 if ($export && $key && \local_connectattendance\schedule::excluded($windows[$hours[$key]??0]??null,$cfg)) {
     redirect($url(),'ابتدا ساعت پیشنهادی سیستم را تأیید کنید.');
 }
@@ -66,6 +69,9 @@ if ($export && ($key || $uid)) {
         ['خلاصه',['وضعیت در نتایج فیلترشده','تعداد یا توضیح'],$summary]],$colors,$filename);
 }
 $PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122321]));
+if (!$key && !$uid) {
+    $PAGE->requires->js(new moodle_url('/local/connectattendance/coverage.js',['v'=>2026122329]));
+}
 echo $OUTPUT->header();
 if ($key && isset($sessions[$key]) && !$sessions[$key]['b'] && !$save) {
     $target = json_encode($url()->out(false), JSON_HEX_TAG | JSON_HEX_AMP);
@@ -144,18 +150,18 @@ if (!$key && !$uid) {
             ((int)$by===0 ? '<span class="lca-system">ثبت شده توسط سیستم</span>' :
             (isset($editors[$by]) ? 'ثبت شده توسط '.s($editors[$by]->firstname.' '.$editors[$by]->lastname) : 'ثبت‌کننده نامشخص')));
         if (!empty($w->systemapproved)) {
-            $source = 'ثبت شده توسط سیستم و تأیید شده توسط '.
+            $source = 'تأیید شده توسط '.
                 (isset($editors[$by]) ? s($editors[$by]->firstname.' '.$editors[$by]->lastname) : 'کاربر ناشناس');
         }
         $action = html_writer::link($sessionurl($k),$w?'مشاهده':'تعیین ساعت',
-            ['class'=>'btn lca-session-action '.($w?'lca-view':'lca-set')]);
+            ['class'=>'btn btn-outline-primary lca-session-action '.($w?'lca-view':'lca-set')]);
         if (\local_connectattendance\schedule::pending($w)) {
             $action = 'در انتظار تأیید';
             if ($can('edit')) {
                 $dialog = 'lca-confirm-'.(int)$w->id;
                 $action = '<div class="lca-hour-actions">'.
-                    html_writer::link($url(['session'=>$k,'status'=>-1,'q'=>'','manual'=>1]),'تعیین ساعت',['class'=>'btn lca-session-action lca-set']).
-                    '<button type="button" class="btn lca-session-action lca-approve" data-hours="'.$dialog.'" aria-haspopup="dialog"
+                    html_writer::link($url(['session'=>$k,'status'=>-1,'q'=>'','manual'=>1]),'تعیین ساعت',['class'=>'btn btn-outline-primary lca-session-action lca-set']).
+                    '<button type="button" class="btn btn-outline-primary lca-session-action lca-approve" data-hours="'.$dialog.'" aria-haspopup="dialog"
                     aria-controls="'.$dialog.'">تأیید سیستم و مشاهده</button></div>'.
                     '<dialog class="lca-dialog" dir="rtl" id="'.$dialog.'" aria-labelledby="'.$dialog.'-title">'.
                     '<h4 id="'.$dialog.'-title">تأیید ساعت رسمی جلسه</h4>'.
@@ -169,6 +175,9 @@ if (!$key && !$uid) {
                 $action .= $OUTPUT->single_button($url($confirm+['staylist'=>1]),'تأیید','post').
                     $OUTPUT->single_button($url($confirm+['status'=>-1,'q'=>'']),'تأیید و مشاهده','post').'</div></dialog>';
             }
+        }
+        if ($s['b']) {
+            $action = '<div data-lca-check="'.s($k).'">'.$action.'</div>';
         }
         $table->data[] = [$date($s['a']),$s['b']?'پایان‌یافته':'<span class="lca-live">در حال برگزاری</span>',
             $clock($s['a']),$s['b']?$clock($s['b']):'—',$s['n'],
@@ -196,7 +205,9 @@ if (!$key && !$uid) {
         if ($can('edit')) {
             $proposal = $w ? null : \local_connectattendance\schedule::suggest($s,$windows,$sessions,count($rooms)===1);
             echo lca_hours_form($url(),$s,$w,$proposal,false,optional_param('manual',0,PARAM_BOOL));
-            unset($missing[$key]);
+            if ((!$w || \local_connectattendance\schedule::excluded($w,$cfg)) && empty($coverageissues[$key])) {
+                unset($missing[$key]);
+            }
         }
     }
     foreach ($missing as $k=>$message) {

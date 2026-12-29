@@ -240,8 +240,9 @@ if ($run && !$error) {
                 $breaks = json_decode($w->breaktimes??'[]',true);
                 try {
                     $events = $api->events($key,$s,DAYSECS*($cfg->days??30));
-                    if ($s['b'] && !array_intersect_key($events,$roster['duplicates'])) {
-                        throw new RuntimeException();
+                    if ($s['b'] && ($warning = \local_connectattendance\coverage::warning($members,$roster,$events,$cfg))) {
+                        $warn($warning);
+                        continue;
                     }
                     $window = lesson::window($members,$roster['users'],$roster['logins'],$roster['duplicates'],
                         $events,$w->timestart,$end,$limits,$breaks);

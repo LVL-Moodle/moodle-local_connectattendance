@@ -36,6 +36,10 @@ function lca_export($tables,$colors,$filename) {
         foreach (array_merge([$head],$body) as $index=>$line) {
             $n = $index+1;
             foreach ($line as $j=>$value) {
+                if ($index && is_numeric($value) && str_starts_with($head[$j],'درصد')) {
+                    $value /= 100;
+                    $sheet->getStyle([$j+1,$n])->getNumberFormat()->setFormatCode('0%');
+                }
                 $sheet->setCellValueExplicit([$j+1,$n],$value,is_numeric($value) && !is_string($value) ? 'n':'s');
                 if (!$index) {
                     $sheet->getColumnDimension(PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($j+1))->setWidth($j===0 ? 32 : 21);

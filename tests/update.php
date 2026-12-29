@@ -6,12 +6,12 @@ define('MOODLE_INTERNAL',true);
 require __DIR__.'/../classes/updater.php';
 use local_connectattendance\updater;
 $file = $argv[1];
-$tag = 'v0.7.2-beta';
+$tag = 'v0.7.3-beta';
 $asset = ['browser_download_url'=>'https://github.com/'.updater::REPO.'/releases/download/'.$tag.'/connectattendance.zip',
     'digest'=>'sha256:'.hash_file('sha256',$file)];
 $release = updater::latest([['tag_name'=>$tag,'assets'=>[$asset]]]);
-updater::verify($file,$release,2026122311);
-foreach ([[$release,2026122312],[['hash'=>str_repeat('0',64)]+$release,2026122302]] as [$r,$installed]) {
+updater::verify($file,$release,2026122312);
+foreach ([[$release,2026122313],[['hash'=>str_repeat('0',64)]+$release,2026122302]] as [$r,$installed]) {
     try {
         updater::verify($file,$r,$installed);
     } catch (RuntimeException $e) {

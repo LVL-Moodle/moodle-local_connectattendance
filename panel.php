@@ -16,7 +16,7 @@ $personal = $special === 'student';
 $base = '/local/connectattendance/'.($special ?: 'panel').'.php';
 $heading = $personal ? 'جزئیات مشکلات حضور دانش‌آموزان' : ($special ? 'سیاههٔ حضور و کیفیت حضور دانش‌آموزان' : 'گزارش تجمیعی حضور و غیاب');
 $chosen = $personal && !optional_param('reload',0,PARAM_BOOL) ? array_unique(optional_param_array('pupils',[],PARAM_INT)) : [];
-$departments = $pupils = $records = [];
+$studentnames = $departments = $pupils = $records = [];
 $category = optional_param('category',0,PARAM_INT);
 $selected = array_unique(optional_param_array('courses',[],PARAM_INT));
 $person = optional_param('reload',0,PARAM_BOOL) ? 0 : optional_param('person',0,PARAM_INT);
@@ -105,6 +105,7 @@ foreach ($DB->get_records_sql($sql,$args) as $course) {
                                 || has_capability('moodle/course:viewhiddenuserfields',$ctx)) {
                             $departments[$member] = trim($pupil->department ?? '');
                         }
+                        $studentnames[$member] = [$pupil->firstname,$pupil->lastname];
                         $pupils[$member] = $pupil->lastname.' '.$pupil->firstname;
                     }
                 }
@@ -156,8 +157,8 @@ if (!isset($roles[$role],$modes[$mode])) {
 $labels = \local_connectattendance\calculator::LABELS;
 $rows = $issues = $totals = $times = $links = $colors = $bycourse = [];
 $coursehead = ['درس','نقش','جلسات','نفرجلسه','غیبت','تأخیر','تعجیل','درصد حضور'];
-$head = ['جلسه','درس','کلاس','نقش','نام و نام خانوادگی','شروع مبنا','پایان مبنا','مدت مبنا','حضور مفید','تأخیر','تعجیل','قطعی','درصد','وضعیت'];
-$summaryhead = ['نام و نام خانوادگی','نقش','جلسات','غیبت','دفعات تأخیر','مجموع تأخیر','مجموع تعجیل','مبنای کل','حضور مفید','درصد کل'];
+$head = ['جلسه','درس','کلاس','نقش','نام','نام خانوادگی','شروع مبنا','پایان مبنا','مدت مبنا','حضور مفید','تأخیر','تعجیل','قطعی','درصد','وضعیت'];
+$summaryhead = ['نام','نام خانوادگی','نقش','جلسات','غیبت','دفعات تأخیر','مجموع تأخیر','مجموع تعجیل','مبنای کل','حضور مفید','درصد کل'];
 if ($run && !$error) {
     \core_php_time_limit::raise(300);
     $api = new source(false,$now);
@@ -247,10 +248,10 @@ if ($run && !$error) {
                             'absence'=>$r['status']===4 ? $r['duration']-$r['seconds'] : 0];
                         continue;
                     }
-                    $name = $u->firstname.' '.$u->lastname.' (#'.$id.')';
-                    $rows[] = [$when,$course->fullname,$title,$u->kind,$name,$clock($r['start']),$clock($r['end']),
+                    $name = [$u->firstname,$u->lastname];
+                    $rows[] = [$when,$course->fullname,$title,$u->kind,...$name,$clock($r['start']),$clock($r['end']),
                         lca_duration($r['duration']),lca_duration($r['seconds']),lca_duration($r['late']),lca_duration($early),
-                        $r['count'],round($r['percent'],2),$labels[$r['status']]];
+                        $r['count'],$export ? $r['percent'] : round($r['percent']),$labels[$r['status']]];
                     $links[] = $link;
                     $times[] = $s['a'];
                     $colors[] = \local_connectattendance\calculator::COLORS[$r['status']];
@@ -280,17 +281,18 @@ if ($special) {
 }
 $summary = [];
 foreach ($totals as $line) {
-    $line[] = round(100*$line[8]/$line[7],2);
+    $line[] = $export ? 100*$line[8]/$line[7] : round(100*$line[8]/$line[7]);
     foreach ([5,6,7,8] as $i) {
         $line[$i] = lca_duration($line[$i]);
     }
-    $summary[] = $line;
+    $names = array_shift($line);
+    $summary[] = array_merge($names,$line);
 }
 $issuehead = ['درس','کلاس','جلسه','نیازمند بررسی'];
 $coursebody = [];
 foreach ($bycourse as $line) {
     $line[2] = count($line[2]);
-    $line[7] = round(100*$line[7]/$line[8],2);
+    $line[7] = $export ? 100*$line[7]/$line[8] : round(100*$line[7]/$line[8]);
     $coursebody[] = array_slice($line,0,8);
 }
 if ($export && !$error) {

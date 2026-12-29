@@ -19,7 +19,7 @@ foreach ($rows as $r) {
     $line = [$title($s),$s['room'],$u->username,$u->firstname,$u->lastname,$clock($r['start']),$clock($r['end']),
         $breaklabel($r['breaks']),lca_duration($r['duration']),$clock($r['first']),$clock($r['last']),
         lca_duration($r['late']),lca_duration(!$s['b'] && $now <= $windows[$hours[$r['k']]]->timeend ? null : $r['early']),
-        $r['count'],lca_duration($r['gap']),lca_duration($r['seconds']),round($r['percent'],2),$status];
+        $r['count'],lca_duration($r['gap']),lca_duration($r['seconds']),$export ? $r['percent'] : round($r['percent']),$status];
     array_splice($line,2,0,[$u->kind]);
     $body[] = $line;
     $info = '';

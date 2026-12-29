@@ -30,12 +30,12 @@ if ($export && !$error) {
                 }
             }
         }
-        $students[$id] = [$name,$class === '' ? '—' : $class];
+        $students[$id] = [...$studentnames[$id],$class === '' ? '—' : $class];
     }
     if ($students) {
         $period = fn($value)=>str_replace(range(0,9),['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'],
             substr($value,0,4).'/'.substr($value,4,2).'/'.substr($value,6,2));
-        $range = $period($bounds['from']).' تا '.$period($bounds['to']);
+        $range = $period($bounds['from']).' ـ '.$period($bounds['to']);
         $caption = $range.($issues ? ' · '.count($issues).' مورد نیازمند بررسی از محاسبه کنار گذاشته شد.':'');
         $book = \local_connectattendance\register_book::build($students,$records,$caption,$personal,$date);
         lca_send_book($book,($personal?'جزئیات حضور':'سیاهه حضور').' - '.str_replace('/','-',$range).'.xlsx');

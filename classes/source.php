@@ -2,6 +2,12 @@
 namespace local_connectattendance;
 defined('MOODLE_INTERNAL') || die();
 
+final class incomplete_events extends \UnexpectedValueException {
+    public function __construct(public readonly array $events) {
+        parent::__construct('Incomplete attendance records');
+    }
+}
+
 final class source {
     private $connection;
     private $cache;
@@ -76,6 +82,7 @@ final class source {
     public static function parse(array $rows, array $s, int $now): array {
         $data = [];
         $active = false;
+        $invalid = false;
         foreach ($rows as $r) {
             $login = mb_strtolower(trim((string)$r->login));
             $in = strtotime((string)$r->{'date-created'});
@@ -85,6 +92,10 @@ final class source {
             $out = $open ? $now : strtotime($closed);
             if (!$in || !$out || $login === '' || $out < $in ||
                     (isset($r['sco-id']) && (int)$r['sco-id'] !== $s['sco'])) {
+                if ($s['b']) {
+                    $invalid = true;
+                    continue;
+                }
                 throw new \RuntimeException();
             }
             if ($in < $s['a'] || $in > ($s['b'] ?: $now)) {
@@ -93,8 +104,8 @@ final class source {
             $active = $active || $open;
             $data[$login][] = [$in,$out,$open];
         }
-        if ($s['b'] && (!$data || count($data)<$s['n'])) {
-            throw new \UnexpectedValueException('Incomplete attendance records');
+        if ($s['b'] && ($invalid || !$data || count($data)<$s['n'])) {
+            throw new incomplete_events($data);
         }
         if (!$data || (!$s['b'] && !$active) || count($data) < $s['n']) {
             throw new \RuntimeException();

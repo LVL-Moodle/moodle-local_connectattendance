@@ -111,7 +111,7 @@ final class register_book {
 
     public static function course(array $tables, string $caption): Spreadsheet {
         $book = new Spreadsheet();
-        $widths = [[32,24,14,18,15,19,14,14,21,13,15,15,12,12,11,13,11,19],[32,21,16,16,15],[45,57]];
+        $widths = [[32,14,15,16.6640625,14,14,15.21875,13,15,15,12,12,11,13,11,19],[45,57]];
         $inks = ['166534','28843D','996500','E46C0A','FF0000'];
         foreach ($tables as $i=>[$title,$headers,$rows]) {
             $sheet = $i ? $book->createSheet() : $book->getActiveSheet();
@@ -119,8 +119,8 @@ final class register_book {
             $last = Coordinate::stringFromColumnIndex(count($headers));
             $end = 3 + max(1,count($rows));
             self::base($sheet,'گزارش حضور و غیاب · '.$title,$caption,$last,$end);
-            $sheet->getRowDimension(2)->setRowHeight(35);
-            $percent = array_search('درصد',$headers,true);
+            $sheet->getRowDimension(2)->setRowHeight(34.95);
+            $percent = array_search('درصد حضور',$headers,true);
             if ($percent!==false) {
                 foreach ($rows as $j=>$row) {
                     $rows[$j][$percent] = $row[$percent]/100;
@@ -129,25 +129,23 @@ final class register_book {
                 $sheet->getStyle($col.'4:'.$col.$end)->getNumberFormat()->setFormatCode('0%');
             }
             self::table($sheet,'CourseAttendance'.($i+1),$headers,3,$rows,$widths[$i],false);
+            $sheet->getRowDimension(3)->setRowHeight(43.05);
             $sheet->getStyle('A3:'.$last.'3')->getFont()->setBold(true);
             foreach ($headers as $j=>$label) {
                 $group = match($label) {
-                    'شروع محاسبه','پایان محاسبه','زنگ تفریح','مدت مبنا','ورود','خروج','مدت خام'=>'FFE699',
+                    'شروع کلاس','پایان کلاس','زنگ تفریح','مبنا حضور'=>'FFE699',
                     'تأخیر','تعجیل','تعداد قطعی','اولین ورود مؤثر','آخرین خروج مؤثر'=>'F8CBAD',
-                    'وضعیت پذیرش','درصد','حضور مفید'=>'A9D08E',
+                    'وضعیت پذیرش','درصد حضور','حضور مفید'=>'A9D08E',
                     default=>'C6E0B4',
                 };
                 $sheet->getStyle([$j+1,3])->getFill()->setFillType('solid')->getStartColor()->setRGB($group);
             }
             foreach ($rows as $j=>$row) {
                 $n = 4+$j;
-                $sheet->getRowDimension($n)->setRowHeight($i===2 ? 44 : 35);
-                if ($i===1) {
-                    continue;
-                }
+                $sheet->getRowDimension($n)->setRowHeight($i===1 ? 43.95 : 34.95);
                 $value = $i===0 ? end($row) : $row[0];
                 foreach (calculator::LABELS as $level=>$label) {
-                    if (($i===0 && str_starts_with($value,$label)) || ($i===2 && str_ends_with($value,' · '.$label))) {
+                    if (($i===0 && str_starts_with($value,$label)) || ($i===1 && $value===$label)) {
                         $sheet->getStyle(($i===0?$last:'A').$n)->getFont()->setBold(true)->getColor()->setRGB($inks[$level]);
                         break;
                     }

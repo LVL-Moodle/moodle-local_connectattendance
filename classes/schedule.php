@@ -200,14 +200,14 @@ final class schedule {
         }
     }
 
-    public static function automatic(int $cmid,string $key,array $s,array $windows,array $sessions,bool $single): ?object {
+    public static function automatic(int $cmid,string $key,array $s,array $windows,array $sessions,bool $single,callable $valid): ?object {
         if (!$s['b'] || $s['b']>time() || !$windows || !self::enabled()) {
             return null;
         }
         // Only human or legacy approvals can seed another week, including after review.
         $templates = array_filter($windows,fn($w)=>!isset($w->registeredby) || (int)$w->registeredby!==0);
         $plan = self::matching($s,$templates,$sessions,$single,self::margin());
-        if (!$plan) {
+        if (!$plan || !$valid($key,$s)) {
             return null;
         }
         $plan->cmid = $cmid;

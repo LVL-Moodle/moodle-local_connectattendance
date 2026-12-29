@@ -36,6 +36,7 @@ final class review_hours extends \core\task\adhoc_task {
                     $result['state']='stopped';
                     return;
                 }
+                $valid = \local_connectattendance\coverage::task_validator($api,(int)$cm->id);
                 $rooms = $DB->get_records('adobeconnect_meeting_groups',['instanceid'=>$cm->instance]);
                 $saved = array_column($DB->get_records('local_connectattendance',['cmid'=>$cm->id]),null,'sessionkey');
                 // Never use a previous automatic decision to validate itself via another week.
@@ -70,6 +71,10 @@ final class review_hours extends \core\task\adhoc_task {
                         }
                         if ($old && $record->timestart==$old->timestart && $record->timeend==$old->timeend &&
                                 $record->breaktimes===$old->breaktimes) {
+                            continue;
+                        }
+                        if (!$valid($key,$s)) {
+                            $result['errors']++;
                             continue;
                         }
                         $record->cmid = $cm->id;

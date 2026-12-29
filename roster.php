@@ -1,7 +1,7 @@
 <?php
 defined('MOODLE_INTERNAL') || die();
 
-function lca_roster($cm,$course,$ctx) {
+function lca_roster($cm,$course,$ctx,$background=false) {
     global $DB;
     $activityrooms = [];
     $fields = \core_user\fields::for_userpic()->including('username','email','department')
@@ -21,7 +21,7 @@ function lca_roster($cm,$course,$ctx) {
     }
     $users = array_intersect_key($users,$teachers) + array_intersect_key($eligible,$students);
     $allowed = groups_get_activity_allowed_groups($cm);
-    $restricted = groups_get_activity_groupmode($cm) == SEPARATEGROUPS && !has_capability('moodle/site:accessallgroups',$ctx);
+    $restricted = !$background && groups_get_activity_groupmode($cm) == SEPARATEGROUPS && !has_capability('moodle/site:accessallgroups',$ctx);
     $names = $logins = $groups = [];
     foreach ($users as $u) {
         $g = groups_get_user_groups($course->id,$u->id,true);
@@ -43,7 +43,7 @@ function lca_roster($cm,$course,$ctx) {
     $rooms = $DB->get_records('adobeconnect_meeting_groups',['instanceid'=>$cm->instance]);
     foreach ($rooms as $room) {
         $gid = (int)$room->groupid;
-        if ($gid && ($restricted || $cm->groupingid) && !isset($allowed[$gid])) {
+        if (!$background && $gid && ($restricted || $cm->groupingid) && !isset($allowed[$gid])) {
             continue;
         }
         $members = array_keys(array_filter($groups, fn($ids,$i)=>!$gid || in_array($gid,$ids) || $users[$i]->shared, ARRAY_FILTER_USE_BOTH));

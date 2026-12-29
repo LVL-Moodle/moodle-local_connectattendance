@@ -30,6 +30,7 @@ final class approve_hours extends \core\task\scheduled_task {
         $api = new source(false,$now);
         try {
             foreach ($DB->get_records_sql($sql,['adobeconnect']) as $cm) {
+                $valid = \local_connectattendance\coverage::task_validator($api,(int)$cm->id);
                 $rooms = $DB->get_records('adobeconnect_meeting_groups',['instanceid'=>$cm->instance]);
                 $saved = array_column($DB->get_records('local_connectattendance',['cmid'=>$cm->id]),null,'sessionkey');
                 $candidates = array_filter($saved,fn($w)=>in_array($weekday($w->timestart),$days,true));
@@ -43,7 +44,7 @@ final class approve_hours extends \core\task\scheduled_task {
                             if (!$s['b'] || $s['b']<$now-DAYSECS || isset($saved[$key])) {
                                 continue;
                             }
-                            schedule::automatic($cm->id,$key,$s,$saved,$sessions,count($rooms)===1);
+                            schedule::automatic($cm->id,$key,$s,$saved,$sessions,count($rooms)===1,$valid);
                         }
                     } catch (\Throwable $e) {
                         mtrace('Could not check Adobe Connect activity '.$cm->id);

@@ -13,13 +13,7 @@
             action.textContent = label;
             action.title = text;
             action.setAttribute('aria-label',label + ' · ' + text);
-            const view = row.querySelector('.lca-view');
-            if (view) view.replaceWith(action);
-            else {
-                const container = row.querySelector('.lca-hour-actions') || row;
-                container.classList.add('lca-hour-actions');
-                container.prepend(action);
-            }
+            row.replaceChildren(action);
         }
         async function load() {
             if (active) return;
@@ -38,7 +32,12 @@
                 }
                 for (const row of batch) {
                     const warning = result?.[row.dataset.lcaCheck];
-                    if (warning === '') continue;
+                    if (warning === '') {
+                        row.querySelector('[data-wait]')?.remove();
+                        const actions = row.querySelector('[data-actions]');
+                        if (actions) actions.hidden = false;
+                        continue;
+                    }
                     flag(row,warning || 'برای بررسی دوباره، جلسه را باز کنید.',
                         warning?.startsWith('دادهٔ ناکافی') ? 'دادهٔ ناکافی' : 'نیازمند بررسی');
                 }

@@ -113,19 +113,15 @@ foreach ($roster['activityrooms'] as ['room'=>$room,'gid'=>$gid,'members'=>$memb
 }
 $coverageissues = [];
 $check = function($k,$s) use ($api,$cfg,$roster,&$coverageissues) {
-    try {
-        $events = $api->events($k,$s,DAYSECS*($cfg->days??30));
-        if ($s['b'] && ($warning = coverage::warning($s['members'],$roster,$events,$cfg))) {
-            $coverageissues[$k] = $warning;
-        }
-        return $events;
-    } catch (UnexpectedValueException $e) {
-        $coverageissues[$k] = 'دادهٔ ناکافی · تعداد سوابق دریافتی از تعداد شرکت‌کنندگان اعلام‌شده کمتر است یا هیچ سابقه‌ای وجود ندارد.';
-        return [];
-    } catch (Throwable $e) {
-        $coverageissues[$k] = 'دریافت سوابق کامل جلسه ممکن نشد. گزارش محاسبه نشد. بازخوانی از ادوبی را امتحان کنید.';
-        return [];
+    [$events,$warning] = coverage::inspect($api,$k,$s,$s['members'],$roster,$cfg);
+    if ($warning!=='') {
+        $coverageissues[$k] = $warning;
     }
+    return $events;
+};
+$valid = function($k,$s) use ($check,&$coverageissues) {
+    $check($k,$s);
+    return !isset($coverageissues[$k]);
 };
 if ($checking) {
     $results = [];
@@ -144,6 +140,21 @@ uasort($sessions,fn($x,$y)=>$y['a']<=>$x['a']);
 $windows = $DB->get_records('local_connectattendance',['cmid'=>$id]);
 $hours = array_column($windows,'id','sessionkey');
 require_once(__DIR__.'/hours.php');
+$directevents = null;
+if ($key && isset($sessions[$key]) && $sessions[$key]['b']) {
+    $directevents = $check($key,$sessions[$key]);
+    if (isset($coverageissues[$key]) && data_submitted() &&
+            ($preview || $save || optional_param('confirmhours',0,PARAM_BOOL))) {
+        $api->close();
+        if (optional_param('inline',0,PARAM_BOOL)) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok'=>false,'error'=>$coverageissues[$key]]);
+            exit;
+        }
+        redirect($url(),$coverageissues[$key]);
+    }
+}
+
 if (data_submitted() && optional_param('confirmhours',0,PARAM_BOOL)) {
     require_sesskey();
     $w = $windows[$hours[$key]??0] ?? null;
@@ -180,7 +191,7 @@ if ($save && data_submitted()) {
                         (new DateTimeImmutable('@'.$approved->timestart))->setTimezone($tz)->format('N')) {
                     continue;
                 }
-                \local_connectattendance\schedule::automatic($id,$otherkey,$other,$windows,$sessions,count($rooms)===1);
+                \local_connectattendance\schedule::automatic($id,$otherkey,$other,$windows,$sessions,count($rooms)===1,$valid);
             }
         }
     } catch (InvalidArgumentException $e) {
@@ -200,7 +211,7 @@ if ($save && data_submitted()) {
 }
 // A temporary window is scoped to this login and session. Never pass it to the scheduler.
 $temporary = null;
-if (!$edit && $key && isset($sessions[$key]) && !isset($hours[$key]) && ($preview || $token)) {
+if (!$edit && $key && !isset($coverageissues[$key]) && isset($sessions[$key]) && !isset($hours[$key]) && ($preview || $token)) {
     $drafts = array_filter($SESSION->lca_previews ?? [],fn($item)=>$item['expires']>$now && $item['user']==$USER->id);
     if ($preview && data_submitted()) {
         try {
@@ -228,7 +239,8 @@ foreach ($sessions as $k=>$s) {
     if ($temporary || $preview || $token || isset($hours[$k]) || !$s['b'] || ($key && $key!==$k)) {
         continue;
     }
-    $auto = \local_connectattendance\schedule::automatic($id,$k,$s,$templates,$sessions,count($rooms)===1);
+    $auto = \local_connectattendance\schedule::automatic($id,$k,$s,$templates,$sessions,count($rooms)===1,
+        $directevents!==null ? fn($k,$s)=>!isset($coverageissues[$k]) : $valid);
     if ($auto) {
         $windows[$auto->id] = $auto;
         $hours[$k] = $auto->id;
@@ -256,7 +268,7 @@ foreach ($sessions as $k=>$s) {
     if (!$uid && !$key) {
         continue;
     }
-    $events = $check($k,$s);
+    $events = $directevents ?? $check($k,$s);
     if (isset($coverageissues[$k])) {
         $missing[$k] = $coverageissues[$k];
         continue;

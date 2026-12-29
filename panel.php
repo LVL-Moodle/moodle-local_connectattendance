@@ -208,7 +208,12 @@ if ($run && !$error) {
                 $warn = function($message) use (&$issues,$course,$title,$when,$link) {
                     $issues[] = [$course->fullname,$title,$when,$message,$link];
                 };
-                $w = $saved[$key] ?? \local_connectattendance\schedule::automatic($cmid,$key,$s,$templates,$sessions,count($roster['rooms'])===1);
+                [$events,$warning] = \local_connectattendance\coverage::inspect($api,$key,$s,$members,$roster,$cfg);
+                if ($warning!=='') {
+                    $warn($warning);
+                    continue;
+                }
+                $w = $saved[$key] ?? \local_connectattendance\schedule::automatic($cmid,$key,$s,$templates,$sessions,count($roster['rooms'])===1,fn()=>$warning==='');
                 if (\local_connectattendance\schedule::excluded($w,$cfg)) {
                     if ($export) {
                         continue;
@@ -240,11 +245,6 @@ if ($run && !$error) {
                 $live = !$s['b'] && $now <= $w->timeend;
                 $breaks = json_decode($w->breaktimes??'[]',true);
                 try {
-                    $events = $api->events($key,$s,DAYSECS*($cfg->days??30));
-                    if ($s['b'] && ($warning = \local_connectattendance\coverage::warning($members,$roster,$events,$cfg))) {
-                        $warn($warning);
-                        continue;
-                    }
                     $window = lesson::window($members,$roster['users'],$roster['logins'],$roster['duplicates'],
                         $events,$w->timestart,$end,$limits,$breaks);
                 } catch (Throwable $e) {

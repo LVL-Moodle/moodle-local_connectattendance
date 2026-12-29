@@ -60,3 +60,11 @@ require __DIR__.'/../classes/register_book.php';
 check($problems == [1,0.5,1,0,0,0,2,1,2]);
 check($quality == [1,0,0,0,1,0.5,0,0,0,0.5]);
 echo "Register checks passed\n";
+$partial = simplexml_load_string('<row sco-id="12"><login>Alex</login><date-created>2026-01-01T09:02:00Z</date-created><date-closed>2026-01-01T09:04:00Z</date-closed></row>');
+try {
+    source::parse([$partial],['b'=>$now,'n'=>2]+$s,$now);
+    check(false);
+} catch (\local_connectattendance\incomplete_events $e) {
+    check($e->events === ['alex'=>[[$start+120,$start+240,false]]]);
+    echo "Partial attendance retained for read-only inspection\n";
+}

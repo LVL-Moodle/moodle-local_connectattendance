@@ -3,7 +3,7 @@ defined('MOODLE_INTERNAL') || die();
 $labels = \local_connectattendance\calculator::LABELS;
 $palette = \local_connectattendance\calculator::COLORS;
 $head = ['جلسه','کلاس','نام کاربری','نام','نام خانوادگی','شروع محاسبه','پایان محاسبه','مدت مبنا','اولین ورود مؤثر','آخرین خروج مؤثر','تأخیر','تعجیل','تعداد قطعی','زمان قطعی','حضور مفید','درصد','وضعیت پذیرش'];
-$body = $details = $colors = $extra = [];
+$body = $colors = $extra = [];
 array_splice($head,2,0,['نقش']);
 array_splice($head,8,0,['زنگ تفریح']);
 $breaklabel = fn($items)=>implode('، ',array_map(fn($pair)=>$clock($pair[0]).' تا '.$clock($pair[1]),$items)) ?: '—';
@@ -25,7 +25,6 @@ foreach ($rows as $r) {
     $info = '';
     foreach ($r['events'] as [$a,$b,$open]) {
         $exit = $open ? 'آنلاین' : $clock($b);
-        $details[] = [$title($s),$u->username,$clock($a),$exit,lca_duration($b-$a)];
         $info .= '<div dir="ltr">'.$clock($a).' → '.$exit.'</div>';
     }
     $extra[] = '<details><summary>جزئیات</summary><div>تعداد قطعی · '.$r['count'].'</div>'.
@@ -33,19 +32,8 @@ foreach ($rows as $r) {
         '<div>مبنای حضور · '.lca_duration($r['duration']).'</div>'.($info ?: 'اتصالی ثبت نشده').'</details>';
 }
 $summary = [];
-foreach ($counts as $kind=>$totals) {
-    foreach ($labels as $i=>$label) {
-        $summary[] = [$kind.' · '.$label,$totals[$i]];
-    }
-}
-foreach ($missing as $k=>$message) {
-    if (\local_connectattendance\schedule::excluded($windows[$hours[$k]??0]??null,$cfg)) {
-        continue;
-    }
-    $summary[] = [$title($sessions[$k]),$message];
-}
-foreach ($errors as $message) {
-    $summary[] = ['هشدار',$message];
+foreach ($labels as $i=>$label) {
+    $summary[] = [$label,$counts['دانش‌آموز'][$i]];
 }
 if ($export && $token && !$temporary) {
     redirect($url(['previewid'=>'']),'ساعت موقت منقضی شده یا ساعت رسمی تغییر کرده است. گزارش را دوباره بررسی کنید.');
@@ -63,18 +51,17 @@ if ($export && ($key || $uid)) {
     }
     $filename = ($temporary?'موقت - ':'').lca_filename(format_string($course->fullname),format_string($cm->name),
         $times ?: array_column($visible,'a'),$date);
-    $gapcolumn = array_search('زمان قطعی',$head,true);
-    array_splice($head,$gapcolumn,1);
-    foreach ($body as $i=>$line) {
-        array_splice($body[$i],$gapcolumn,1);
-    }
-    $book = \local_connectattendance\register_book::course([['حضور',$head,$body],['اتصال‌ها',['تاریخ','نام کاربری','ورود','خروج','مدت خام'],$details],
+    $columns = [0,2,4,5,6,7,8,9,10,11,12,13,14,16,17,18];
+    $headers = ['جلسه','نقش','نام','نام خانوادگی','شروع کلاس','پایان کلاس','زنگ تفریح','مبنا حضور',
+        'اولین ورود مؤثر','آخرین خروج مؤثر','تأخیر','تعجیل','تعداد قطعی','حضور مفید','درصد حضور','وضعیت پذیرش'];
+    $exportrows = array_map(fn($line)=>array_map(fn($col)=>$line[$col],$columns),$body);
+    $book = \local_connectattendance\register_book::course([['حضور',$headers,$exportrows],
         ['خلاصه',['وضعیت در نتایج فیلترشده','تعداد یا توضیح'],$summary]],mb_substr($filename,0,-5));
     lca_send_book($book,$filename);
 }
 $PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122321]));
 if (!$key && !$uid) {
-    $PAGE->requires->js(new moodle_url('/local/connectattendance/coverage.js',['v'=>2026122329]));
+    $PAGE->requires->js(new moodle_url('/local/connectattendance/coverage.js',['v'=>2026122331]));
 }
 echo $OUTPUT->header();
 if ($key && isset($sessions[$key]) && !$sessions[$key]['b'] && !$save) {
@@ -92,6 +79,35 @@ if ($edit) {
     echo $link($url(['refresh'=>1,'sesskey'=>sesskey()]),'بازخوانی از ادوبی');
 }
 echo '<p>زمان تهران · '.$date($now).' · '.$clock($now).' | فقط حضور آنلاین</p>';
+if ($key && isset($coverageissues[$key])) {
+    $session = $sessions[$key];
+    echo '<h4>'.s($title($session)).' · '.s($session['room']).'</h4>';
+    echo html_writer::div(s($coverageissues[$key]),'alert alert-warning');
+    $raw = new html_table();
+    $raw->head = ['نقش','نام','نام خانوادگی','ورود','خروج','مدت اتصال'];
+    foreach ($session['members'] as $member) {
+        $login = $logins[$member] ?? '';
+        if (($uid && $uid!=$member) || $login==='' || ($duplicates[$login]??0)!==1) {
+            continue;
+        }
+        $person = $users[$member];
+        $intervals = $directevents[$login] ?? [];
+        sort($intervals);
+        foreach ($intervals as [$in,$out]) {
+            $raw->data[] = [s($person->kind),s($person->firstname),s($person->lastname),
+                $clock($in),$clock($out),lca_duration($out-$in)];
+        }
+    }
+    if ($raw->data) {
+        echo '<p>سوابق خام اتصال به وقت تهران · بدون محاسبهٔ حضور، غیبت یا تأخیر</p>';
+        echo html_writer::div(html_writer::table($raw),'table-responsive');
+    } else {
+        echo '<p>سابقهٔ قابل نمایش برای اعضای این کلاس پیدا نشد.</p>';
+    }
+    echo '</section>';
+    echo $OUTPUT->footer();
+    return;
+}
 echo '<form method="get" id="lca-filter" class="lca-fields"><input type="hidden" name="id" value="'.$id.'">';
 if ($key) {
     echo '<input type="hidden" name="session" value="'.s($key).'">';
@@ -184,7 +200,8 @@ if (!$key && !$uid) {
             }
         }
         if ($s['b']) {
-            $action = '<div data-lca-check="'.s($k).'">'.$action.'</div>';
+            $action = '<div data-lca-check="'.s($k).'"><span data-wait>'.
+                $link($sessionurl($k),'بررسی داده‌ها…').'</span><div data-actions hidden>'.$action.'</div></div>';
         }
         $table->data[] = [$date($s['a']),$s['b']?'پایان‌یافته':'<span class="lca-live">در حال برگزاری</span>',
             $clock($s['a']),$s['b']?$clock($s['b']):'—',$s['n'],

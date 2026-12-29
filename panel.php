@@ -208,12 +208,22 @@ if ($run && !$error) {
                     $issues[] = [$course->fullname,$title,$when,$message,$link];
                 };
                 $w = $saved[$key] ?? \local_connectattendance\schedule::automatic($cmid,$key,$s,$templates,$sessions,count($roster['rooms'])===1);
+                if (\local_connectattendance\schedule::pending($w)) {
+                    if ($export) {
+                        continue;
+                    }
+                    if ($special) {
+                        $pending[count($issues)] = [$s,has_capability($cap.'edit',context_module::instance($cmid)),null,$w];
+                    }
+                    $warn('پیشنهاد سیستم در انتظار تأیید');
+                    continue;
+                }
                 if ($w) {
                     $saved[$key] = $w;
                 } else {
                     if ($special) {
                         $pending[count($issues)] = [$s,has_capability($cap.'edit',context_module::instance($cmid)),
-                            \local_connectattendance\schedule::suggest($s,$templates,$sessions,count($roster['rooms'])===1)];
+                            \local_connectattendance\schedule::suggest($s,$templates,$sessions,count($roster['rooms'])===1),null];
                     }
                     $warn('ساعت رسمی ثبت نشده');
                     continue;

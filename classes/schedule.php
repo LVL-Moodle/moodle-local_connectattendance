@@ -106,7 +106,15 @@ final class schedule {
         return $value===false ? 15 : max(0,(int)$value);
     }
 
-    public static function store(object $record, bool $replace, bool $review=false): object {
+    public static function pending(?object $w): bool {
+        return isset($w->registeredby) && (int)$w->registeredby===0;
+    }
+
+    public static function snapshot(object $w): string {
+        return hash('sha256',implode('|',[$w->id,$w->cmid,$w->sessionkey,$w->timestart,$w->timeend,$w->breaktimes??'[]']));
+    }
+
+    public static function store(object $record, bool $replace, bool $review=false, ?string $approval=null): object {
         global $DB;
         $factory = \core\lock\lock_config::get_lock_factory('local_connectattendance');
         $lock = $factory->get_lock($record->cmid.'_'.$record->sessionkey,5);
@@ -115,10 +123,26 @@ final class schedule {
         }
         try {
             $old = $DB->get_record('local_connectattendance',['cmid'=>$record->cmid,'sessionkey'=>$record->sessionkey]);
+            if ($approval!==null) {
+                if (!self::pending($old ?: null) || !hash_equals(self::snapshot($old),$approval) || empty($record->registeredby)) {
+                    throw new \InvalidArgumentException('وضعیت ساعت تغییر کرده است. صفحه را تازه و دوباره بررسی کنید.');
+                }
+                $record->systemapproved = (int)($record->timestart==$old->timestart && $record->timeend==$old->timeend &&
+                    json_decode($record->breaktimes,true)==json_decode($old->breaktimes??'[]',true));
+            } else if ($old && self::pending($old) && !empty($record->registeredby)) {
+                throw new \InvalidArgumentException('ساعت پیشنهادی سیستم را بررسی و تأیید کنید.');
+            }
             if ($old && (!$replace || ($review && (!isset($old->registeredby) || (int)$old->registeredby!==0)))) {
                 return $old;
             }
             if ($old) {
+                if (!empty($old->systemapproved) && $record->timestart==$old->timestart &&
+                        $record->timeend==$old->timeend && json_decode($record->breaktimes,true)==json_decode($old->breaktimes,true)) {
+                    $record->id = $old->id;
+                    $record->systemapproved = 1;
+                    $record->registeredby = $old->registeredby;
+                    return $record;
+                }
                 $record->id = $old->id;
                 $DB->update_record('local_connectattendance',$record);
             } else {

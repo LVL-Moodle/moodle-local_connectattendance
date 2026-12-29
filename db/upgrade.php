@@ -35,5 +35,14 @@ function xmldb_local_connectattendance_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true,2026122320,'local','connectattendance');
     }
+    if ($oldversion < 2026122323) {
+        $manager = $DB->get_manager();
+        $table = new xmldb_table('local_connectattendance');
+        $field = new xmldb_field('systemapproved', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'registeredby');
+        if (!$manager->field_exists($table,$field)) {
+            $manager->add_field($table,$field);
+        }
+        upgrade_plugin_savepoint(true,2026122323,'local','connectattendance');
+    }
     return true;
 }

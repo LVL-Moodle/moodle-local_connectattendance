@@ -150,19 +150,19 @@ if ($run && !$error) {
 if ($run) {
     if ($pending) {
         require_once(__DIR__.'/hours.php');
-        echo '<section id="lca-missing"><h3>جلسات بدون ساعت رسمی ('.count($pending).')</h3>';
-        foreach ($pending as $i=>[$session,$editable,$prior]) {
+        echo '<section id="lca-missing"><h3>جلسات نیازمند تعیین یا تأیید ساعت ('.count($pending).')</h3>';
+        foreach ($pending as $i=>[$session,$editable,$prior,$suggested]) {
             [$course,$room,$when,,$link] = $issues[$i];
             $title = s($course.' · '.$room);
             $period = s($when.' تا '.$clock($session['b']));
-            echo '<article class="lca-missing-row"><div><b>'.$title.'</b><div>'.$period.'</div></div>'.
+            echo '<article class="lca-missing-row"><div><b>'.$title.'</b><div>'.$period.'</div>'.($suggested?'<span class="lca-system">در انتظار تأیید سیستم</span>':'').'</div>'.
                 html_writer::link($link,'رفتن به درس',['class'=>'btn btn-link','target'=>'_blank','rel'=>'noopener']);
             if ($editable) {
-                echo '<button type="button" class="btn btn-outline-primary" data-hours="lca-dialog-'.$i.'">تعیین ساعت</button>
+                echo '<button type="button" class="btn btn-outline-primary" data-hours="lca-dialog-'.$i.'">'.($suggested?'بررسی و تأیید':'تعیین ساعت').'</button>
                     <dialog class="lca-dialog" id="lca-dialog-'.$i.'" aria-labelledby="lca-title-'.$i.'">
                     <button type="button" class="btn btn-link" data-close>بستن ×</button>
                     <h4 id="lca-title-'.$i.'">'.$title.'</h4><p>زمان برگزاری به وقت تهران · '.$period.'</p>'.
-                    lca_hours_form($link,$session,null,$prior,true).'</dialog>';
+                    lca_hours_form($link,$session,$suggested,$prior,true).'</dialog>';
             }
             echo '</article>';
         }

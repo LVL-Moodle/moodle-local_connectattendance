@@ -101,6 +101,22 @@ uasort($sessions,fn($x,$y)=>$y['a']<=>$x['a']);
 $windows = $DB->get_records('local_connectattendance',['cmid'=>$id]);
 $hours = array_column($windows,'id','sessionkey');
 require_once(__DIR__.'/hours.php');
+if (data_submitted() && optional_param('confirmhours',0,PARAM_BOOL)) {
+    require_capability('local/connectattendance:edit',$ctx);
+    require_sesskey();
+    $w = $windows[$hours[$key]??0] ?? null;
+    if (!isset($sessions[$key]) || !\local_connectattendance\schedule::pending($w)) {
+        redirect($url(),'وضعیت این جلسه تغییر کرده است.');
+    }
+    $record = clone $w;
+    $record->registeredby = $USER->id;
+    try {
+        \local_connectattendance\schedule::store($record,true,false,required_param('snapshot',PARAM_ALPHANUM));
+    } catch (InvalidArgumentException $e) {
+        redirect($url(),$e->getMessage());
+    }
+    redirect($url());
+}
 if ($save && data_submitted()) {
     $inline = optional_param('inline',0,PARAM_BOOL);
     $problem = '';
@@ -167,6 +183,10 @@ foreach ($sessions as $k=>$s) {
     $w = $windows[$hours[$k]??0] ?? null;
     if (!$w) {
         $missing[$k] = 'ساعت رسمی وارد نشده است. برای محاسبه، ساعت جلسه را ثبت کنید.';
+        continue;
+    }
+    if (\local_connectattendance\schedule::pending($w)) {
+        $missing[$k] = 'ساعت پیشنهادی سیستم در انتظار تأیید است.';
         continue;
     }
     $start = (int)$w->timestart;

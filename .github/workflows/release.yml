@@ -16,6 +16,7 @@ jobs:
           php tests/check.php
           php tests/lesson.php
           php tests/schedule.php
+          php tests/approval.php
       - name: Build and publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -24,4 +25,4 @@ jobs:
           unzip -t connectattendance.zip
           php tests/update.php connectattendance.zip
           test "$GITHUB_REF_TYPE" = tag
-          gh release create "$GITHUB_REF_NAME" connectattendance.zip --verify-tag --prerelease --title "گزارش حضور و غیاب $GITHUB_REF_NAME" --notes-file RELEASE.md
+          gh release create "$GITHUB_REF_NAME" connectattendance.zip --verify-tag --prerelease --title "????? ???? ? ???? $GITHUB_REF_NAME" --notes-file RELEASE.md

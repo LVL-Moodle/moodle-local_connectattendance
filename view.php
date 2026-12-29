@@ -39,10 +39,16 @@ foreach ($counts as $kind=>$totals) {
     }
 }
 foreach ($missing as $k=>$message) {
+    if (\local_connectattendance\schedule::pending($windows[$hours[$k]??0]??null)) {
+        continue;
+    }
     $summary[] = [$title($sessions[$k]),$message];
 }
 foreach ($errors as $message) {
     $summary[] = ['هشدار',$message];
+}
+if ($export && $key && \local_connectattendance\schedule::pending($windows[$hours[$key]??0]??null)) {
+    redirect($url(),'ابتدا ساعت پیشنهادی سیستم را تأیید کنید.');
 }
 if ($export && ($key || $uid)) {
     $times = array_map(fn($row)=>$row['s']['a'],$rows);
@@ -137,10 +143,20 @@ if (!$key && !$uid) {
         $source = !$w ? 'ثبت نشده' : ($by===null ? 'ثبت‌کننده نامشخص' :
             ((int)$by===0 ? '<span class="lca-system">ثبت شده توسط سیستم</span>' :
             (isset($editors[$by]) ? 'ثبت شده توسط '.s($editors[$by]->firstname.' '.$editors[$by]->lastname) : 'ثبت‌کننده نامشخص')));
+        if (!empty($w->systemapproved)) {
+            $source = 'ثبت شده توسط سیستم و تأیید شده توسط '.
+                (isset($editors[$by]) ? s($editors[$by]->firstname.' '.$editors[$by]->lastname) : 'کاربر ناشناس');
+        }
+        $action = $link($sessionurl($k),$w?'مشاهده':'تعیین ساعت');
+        if (\local_connectattendance\schedule::pending($w)) {
+            $action = $can('edit') ? $OUTPUT->single_button($url(['session'=>$k,'status'=>-1,'q'=>'',
+                'confirmhours'=>1,'snapshot'=>\local_connectattendance\schedule::snapshot($w)]),
+                'تأیید سیستم و مشاهده','post') : 'در انتظار تأیید';
+        }
         $table->data[] = [$date($s['a']),$s['b']?'پایان‌یافته':'<span class="lca-live">در حال برگزاری</span>',
             $clock($s['a']),$s['b']?$clock($s['b']):'—',$s['n'],
             $w ? $clock($w->timestart).' تا '.$clock($w->timeend) : 'ثبت نشده',
-            $source,$link($sessionurl($k),$w?'مشاهده':'تعیین ساعت')];
+            $source,$action];
     }
     echo html_writer::div(html_writer::table($table),'table-responsive');
 } else {
@@ -152,6 +168,9 @@ if (!$key && !$uid) {
             echo '<p>بازهٔ دانش‌آموزان با توجه به حضور معلم · '.$clock($teaching[0]).' تا '.$clock($teaching[1]).'</p>';
         }
         $savedbreaks = json_decode($w->breaktimes ?? '[]',true);
+        if (\local_connectattendance\schedule::pending($w)) {
+            echo '<p class="lca-system">پیشنهاد سیستم در انتظار تأیید است و در گزارش محاسبه نمی‌شود.</p>';
+        }
         if ($w) {
             $net = $w->timeend-$w->timestart-array_sum(array_map(fn($pair)=>$pair[1]-$pair[0],$savedbreaks));
             echo '<p>ساعت رسمی · '.$clock($w->timestart).' تا '.$clock($w->timeend).

@@ -59,7 +59,7 @@ if ($export && ($key || $uid)) {
     lca_export([['حضور',$head,$body],['اتصال‌ها',['تاریخ','نام کاربری','ورود','خروج','مدت خام'],$details],
         ['خلاصه',['وضعیت در نتایج فیلترشده','تعداد یا توضیح'],$summary]],$colors,$filename);
 }
-$PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js'));
+$PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122320]));
 echo $OUTPUT->header();
 if ($key && isset($sessions[$key]) && !$sessions[$key]['b'] && !$save) {
     $target = json_encode($url()->out(false), JSON_HEX_TAG | JSON_HEX_AMP);
@@ -113,6 +113,8 @@ if (!$key && $dateerror) {
 }
 $sessionurl = fn($k)=>$url(['session'=>$k,'status'=>-1,'q'=>'']);
 if (!$key && !$uid) {
+    $editorids = array_unique(array_filter(array_column($windows,'registeredby')));
+    $editors = $editorids ? $DB->get_records_list('user','id',$editorids,'','id,firstname,lastname') : [];
     $table = new html_table();
     $column = function($label,$field,$choices,$value) {
         $current = $choices[$value] ?? reset($choices);
@@ -128,13 +130,17 @@ if (!$key && !$uid) {
         $column('وضعیت','state',[''=>'همه','live'=>'در حال برگزاری','done'=>'پایان‌یافته'],$state),
         'ساعت شروع','ساعت پایان',
         $participantlimit ? $column('شرکت‌کننده','showall',[0=>'بیش از '.$limitlabel.' نفر',1=>'نمایش همه'],(int)$showall) : 'شرکت‌کننده',
-        $column('ساعت رسمی','official',[''=>'همه','yes'=>'ثبت شده','no'=>'ثبت نشده'],$official),'گزارش'];
+        $column('ساعت رسمی','official',[''=>'همه','yes'=>'ثبت شده','no'=>'ثبت نشده'],$official),'وضعیت ثبت','گزارش'];
     foreach ($visible as $k=>$s) {
         $w = $windows[$hours[$k]??0]??null;
+        $by = $w->registeredby ?? null;
+        $source = !$w ? 'ثبت نشده' : ($by===null ? 'ثبت‌کننده نامشخص' :
+            ((int)$by===0 ? '<span class="lca-system">ثبت شده توسط سیستم</span>' :
+            (isset($editors[$by]) ? 'ثبت شده توسط '.s($editors[$by]->firstname.' '.$editors[$by]->lastname) : 'ثبت‌کننده نامشخص')));
         $table->data[] = [$date($s['a']),$s['b']?'پایان‌یافته':'<span class="lca-live">در حال برگزاری</span>',
             $clock($s['a']),$s['b']?$clock($s['b']):'—',$s['n'],
             $w ? $clock($w->timestart).' تا '.$clock($w->timeend) : 'ثبت نشده',
-            $link($sessionurl($k),$w?'مشاهده':'تعیین ساعت')];
+            $source,$link($sessionurl($k),$w?'مشاهده':'تعیین ساعت')];
     }
     echo html_writer::div(html_writer::table($table),'table-responsive');
 } else {
@@ -153,39 +159,8 @@ if (!$key && !$uid) {
         }
         if ($can('edit')) {
             $proposal = $w ? null : \local_connectattendance\schedule::suggest($s,$windows,$sessions,count($rooms)===1);
-            $initial = $w ?? $proposal;
-            if ($proposal) {
-                $savedbreaks = json_decode($proposal->breaktimes ?? '[]',true);
-                echo '<p class="alert alert-info">ساعت‌ها و زنگ‌های تفریح از جلسهٔ '.$date($proposal->timestart).
-                    ' پیشنهاد شده‌اند. آن‌ها را بررسی کنید و برای این جلسه تأیید کنید.</p>';
-                unset($missing[$key]);
-            }
-            echo '<form class="lca-fields" method="post" action="'.$url()->out().'">
-                <input type="hidden" name="sesskey" value="'.sesskey().'">
-                <label>شروع رسمی<input required type="time" step="1" name="start" value="'.$clock($initial->timestart??$s['a']).'"></label>
-                <label>پایان رسمی<input required type="time" step="1" name="end" value="'.$clock($initial->timeend??$s['b']??($s['a']+3600)).'"></label>
-                <div id="lca-breaks">';
-            foreach ($savedbreaks ?: [[null,null]] as [$p,$r]) {
-                echo '<div class="lca-break">
-                    <label>شروع زنگ تفریح (اختیاری)<input type="time" name="pause[]" step="1" value="'.($p?$clock($p):'').'"></label>
-                    <label>پایان زنگ تفریح<input type="time" name="resume[]" step="1" value="'.($r?$clock($r):'').'"></label>
-                    <button type="button" class="btn btn-link">حذف زنگ تفریح</button></div>';
-            }
-            echo '</div><button type="button" class="btn btn-outline-primary" id="lca-add">افزودن زنگ تفریح</button>
-                <button class="btn btn-primary" name="save" value="1">'.($proposal?'تأیید ساعت و محاسبه':'ثبت ساعت و محاسبه').'</button></form>';
-            $PAGE->requires->js_init_code("var box=document.getElementById('lca-breaks');
-                var template=box.firstElementChild.cloneNode(true);
-                template.querySelectorAll('input').forEach(function(input){input.removeAttribute('value');});
-                document.getElementById('lca-add').onclick=function(){
-                    box.appendChild(template.cloneNode(true));
-                    box.lastElementChild.querySelector('input').focus();
-                };
-                box.onclick=function(e){
-                    if(e.target.tagName==='BUTTON'){
-                        e.target.parentNode.remove();
-                        box.dispatchEvent(new Event('input',{bubbles:true}));
-                    }
-                };");
+            echo lca_hours_form($url(),$s,$w,$proposal);
+            unset($missing[$key]);
         }
     }
     foreach ($missing as $k=>$message) {

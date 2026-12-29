@@ -100,52 +100,39 @@ foreach ($roster['activityrooms'] as ['room'=>$room,'gid'=>$gid,'members'=>$memb
 uasort($sessions,fn($x,$y)=>$y['a']<=>$x['a']);
 $windows = $DB->get_records('local_connectattendance',['cmid'=>$id]);
 $hours = array_column($windows,'id','sessionkey');
-if ($save && isset($sessions[$key]) && data_submitted()) {
-    $s = $sessions[$key];
-    $day = (new DateTimeImmutable('@'.$s['a']))->setTimezone($tz);
-    $read = function($value) use ($day) {
-        if (!preg_match('/^([01]\\d|2[0-3]):([0-5]\\d)(?::([0-5]\\d))?$/D',$value,$m)) {
-            throw new invalid_parameter_exception('ساعت نامعتبر');
-        }
-        return $day->setTime($m[1],$m[2],$m[3]??0)->getTimestamp();
-    };
-    $a = $read(required_param('start', PARAM_RAW_TRIMMED));
-    $b = $read(required_param('end', PARAM_RAW_TRIMMED));
-    $pauses = optional_param_array('pause',[],PARAM_RAW_TRIMMED);
-    $resumes = optional_param_array('resume',[],PARAM_RAW_TRIMMED);
-    $breaks = [];
+require_once(__DIR__.'/hours.php');
+if ($save && data_submitted()) {
+    $inline = optional_param('inline',0,PARAM_BOOL);
+    $problem = '';
     try {
-        foreach (array_keys($pauses + $resumes) as $i) {
-            $p = $pauses[$i] ?? '';
-            $r = $resumes[$i] ?? '';
-            if ($p === '' && $r === '') {
-                continue;
-            }
-            if ($p === '' || $r === '') {
-                throw new InvalidArgumentException();
-            }
-            $breaks[] = [$read($p),$read($r)];
+        if (!isset($sessions[$key])) {
+            throw new InvalidArgumentException('جلسه در دسترس نیست.');
         }
-        $breaks = calculator::validate_breaks($breaks,$a,$b);
-    } catch (InvalidArgumentException | invalid_parameter_exception $e) {
-        $breaks = null;
+        lca_save_hours($id,$key,$sessions[$key],$inline);
+    } catch (InvalidArgumentException $e) {
+        $problem = $e->getMessage();
     }
-    if ($breaks === null) {
-        $errors[] = 'شروع و پایان هر زنگ تفریح را داخل ساعت رسمی، به ترتیب و بدون هم‌پوشانی ثبت کنید. تغییرات ذخیره نشد.';
-    } else if ($b <= $a || $b <= $s['a'] || ($s['b'] && $a >= $s['b'])) {
-        $errors[] = 'پایان باید بعد از شروع باشد و بازه با جلسه هم‌پوشانی داشته باشد.';
-    } else {
-        $record = (object)['cmid'=>$id,'sessionkey'=>$key,'timestart'=>$a,'timeend'=>$b];
-        $record->breaktimes = json_encode($breaks);
-        $record->roomscoid = $s['sco'];
-        if (isset($hours[$key])) {
-            $record->id = $hours[$key];
-            $DB->update_record('local_connectattendance',$record);
-        } else {
-            $DB->insert_record('local_connectattendance',$record);
-        }
+    if ($inline) {
+        $api->close();
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok'=>!$problem,'error'=>$problem]);
+        exit;
+    }
+    if (!$problem) {
         $api->close();
         redirect($url());
+    }
+    $errors[] = $problem;
+}
+$templates = $windows;
+foreach ($sessions as $k=>$s) {
+    if (isset($hours[$k]) || !$s['b'] || ($key && $key!==$k)) {
+        continue;
+    }
+    $auto = \local_connectattendance\schedule::automatic($id,$k,$s,$templates,$sessions,count($rooms)===1);
+    if ($auto) {
+        $windows[$auto->id] = $auto;
+        $hours[$k] = $auto->id;
     }
 }
 $visible = [];

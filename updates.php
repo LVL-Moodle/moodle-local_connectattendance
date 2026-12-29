@@ -42,7 +42,7 @@ $table->data = [
         0,0,'Asia/Tehran',IntlDateFormatter::TRADITIONAL,'d MMMM yyyy · HH:mm'))->format((int)$cfg->lastattempt)],
     ['بررسی روزانه',($cfg->autocheck??1)?'فعال':'غیرفعال'],
 ];
-echo html_writer::table($table);
+echo html_writer::div(html_writer::table($table),'lca-updates');
 echo $OUTPUT->single_button($url,'بررسی نسخه جدید','post');
 if ($latest) {
     echo $OUTPUT->notification($new?'نسخه جدید آماده است.':'نسخه جدیدتری یافت نشد.',$new?'info':'success');

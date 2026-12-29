@@ -66,7 +66,7 @@ $PAGE->set_url($base,$initial ? [] : ['category'=>$category]);
 $PAGE->set_context(context_coursecat::instance($category));
 $PAGE->set_title($heading);
 $PAGE->set_heading('گزارش تجمیعی Adobe Connect');
-$PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122319]));
+$PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122320]));
 
 if ($initial) {
     $category = 0;
@@ -168,7 +168,7 @@ if (!isset($roles[$role],$modes[$mode])) {
     throw new invalid_parameter_exception();
 }
 $labels = \local_connectattendance\calculator::LABELS;
-$rows = $issues = $totals = $times = $links = $colors = $bycourse = [];
+$pending = $rows = $issues = $totals = $times = $links = $colors = $bycourse = [];
 $coursehead = ['درس','نقش','جلسات','نفرجلسه','غیبت','تأخیر','تعجیل','درصد حضور'];
 $head = ['جلسه','درس','کلاس','نقش','نام','نام خانوادگی','شروع مبنا','پایان مبنا','مدت مبنا','حضور مفید','تأخیر','تعجیل','قطعی','درصد','وضعیت'];
 $summaryhead = ['نام','نام خانوادگی','نقش','جلسات','غیبت','دفعات تأخیر','مجموع تأخیر','مجموع تعجیل','مبنای کل','حضور مفید','درصد کل'];
@@ -192,6 +192,7 @@ if ($run && !$error) {
                 $issues[] = [$course->fullname,$title,'—','فهرست جلسه‌ها دریافت نشد',$url];
                 continue;
             }
+            $templates = $saved;
             foreach ($sessions as $key=>$s) {
                 if ($special && !$s['b']) {
                     continue;
@@ -206,8 +207,14 @@ if ($run && !$error) {
                 $warn = function($message) use (&$issues,$course,$title,$when,$link) {
                     $issues[] = [$course->fullname,$title,$when,$message,$link];
                 };
-                $w = $saved[$key] ?? null;
-                if (!$w) {
+                $w = $saved[$key] ?? \local_connectattendance\schedule::automatic($cmid,$key,$s,$templates,$sessions,count($roster['rooms'])===1);
+                if ($w) {
+                    $saved[$key] = $w;
+                } else {
+                    if ($special) {
+                        $pending[count($issues)] = [$s,has_capability($cap.'edit',context_module::instance($cmid)),
+                            \local_connectattendance\schedule::suggest($s,$templates,$sessions,count($roster['rooms'])===1)];
+                    }
                     $warn('ساعت رسمی ثبت نشده');
                     continue;
                 }

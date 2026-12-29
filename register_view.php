@@ -15,12 +15,7 @@ if (!$profileid) {
 }
 $sorter = new Collator('fa_IR');
 uasort($pupils,fn($a,$b)=>$sorter->compare($a,$b));
-if ($run && !$error) {
-    $students = [];
-    foreach ($pupils as $id=>$name) {
-        if ($personal ? !in_array($id,$chosen) : !isset($records[$id])) {
-            continue;
-        }
+$position = function($id) use ($cfg,$profileid,$departments) {
         $class = empty($cfg->positionfield) || $profileid === -1 ? ($departments[$id] ?? '') : '';
         if ($class === '' && $profileid > 0) {
             foreach (profile_get_user_fields_with_data($id) as $custom) {
@@ -30,6 +25,21 @@ if ($run && !$error) {
                 }
             }
         }
+        return $class === '' ? '—' : $class;
+};
+$positions = [];
+if ($personal && (!$export || $error)) {
+    foreach ($pupils as $id=>$name) {
+        $positions[$id] = $position($id);
+    }
+}
+if ($run && !$error) {
+    $students = [];
+    foreach ($pupils as $id=>$name) {
+        if ($personal ? !in_array($id,$chosen) : !isset($records[$id])) {
+            continue;
+        }
+        $class = $positions[$id] ?? $position($id);
         $students[$id] = [...$studentnames[$id],$class === '' ? '—' : $class];
     }
     if ($students) {
@@ -46,7 +56,8 @@ if ($run && !$error) {
             lca_send_book($book,($personal?'جزئیات حضور':'سیاهه حضور').' - '.str_replace('/','-',$range).'.xlsx');
         }
     } else {
-        $error = 'در بازه و درس‌های انتخابی، جلسه معتبر برای دانش‌آموزان پیدا نشد.';
+        $error = $pending ? 'برای محاسبه، ساعت رسمی جلسه‌ها را در فهرست پایین ثبت کنید.' :
+            'در بازه و درس‌های انتخابی، جلسه معتبر برای دانش‌آموزان پیدا نشد.';
     }
 }
 echo $OUTPUT->header();
@@ -78,18 +89,33 @@ if (!$activities) {
         echo '<fieldset style="width:100%"><legend>انتخاب یک یا چند دانش‌آموز</legend>
             <input id="lca-search" type="search" placeholder="جستجو در دانش‌آموزان" aria-label="جستجوی دانش‌آموز">
             <span id="lca-count" aria-live="polite"></span>
-            <div id="lca-pupils">';
-        $familycounts = array_count_values(array_column($studentnames,1));
+            <div id="lca-groups">';
+        $groups = [];
         foreach ($pupils as $id=>$name) {
-            [$first,$last] = $studentnames[$id];
-            $image = new \core\output\user_picture($avatars[$id]);
-            $image->size = 100;
-            $label = s($people[$id]);
-            echo '<label class="lca-person" title="'.$label.'"><input type="checkbox" name="pupils[]" value="'.$id.
-                '" aria-label="'.$label.'"'.(in_array($id,$chosen)?' checked':'').'><span>'.
-                '<img loading="lazy" width="72" height="72" alt="" src="'.s($image->get_url($PAGE)->out(false)).'">'.
-                '<b>'.s($last ?: $first).'</b>'.($last && $familycounts[$last]>1 ? '<small>'.s($first).'</small>' : '').
-                '</span></label>';
+            $groups[$positions[$id] ?? $position($id)][] = $id;
+        }
+        uksort($groups,fn($a,$b)=>$sorter->compare((string)$a,(string)$b));
+        $groups = array_values(array_map(fn($key,$ids)=>[$key==='—'?'بدون موقعیت':$key,$ids],array_keys($groups),array_values($groups)));
+        foreach ($groups as $g=>[$caption,$ids]) {
+            echo '<button type="button" class="btn btn-outline-primary" aria-pressed="false" data-group="'.$g.'">'.s($caption).' ('.count($ids).')</button>';
+        }
+        echo '</div><div id="lca-pupils">';
+        $familycounts = array_count_values(array_column($studentnames,1));
+        foreach ($groups as $g=>[$caption,$ids]) {
+            echo '<section data-class="'.$g.'"><div class="lca-group-head"><b>'.s($caption).'</b>'.
+                '<button type="button" class="btn btn-sm btn-outline-primary" data-bulk>انتخاب همه</button></div><div class="lca-cards">';
+            foreach ($ids as $id) {
+                [$first,$last] = $studentnames[$id];
+                $image = new \core\output\user_picture($avatars[$id]);
+                $image->size = 100;
+                $label = s($people[$id]);
+                echo '<label class="lca-person" title="'.$label.'"><input type="checkbox" name="pupils[]" value="'.$id.
+                    '" aria-label="'.$label.'"'.(in_array($id,$chosen)?' checked':'').'><span>'.
+                    '<img loading="lazy" width="72" height="72" alt="" src="'.s($image->get_url($PAGE)->out(false)).'">'.
+                    '<b>'.s($last ?: $first).'</b>'.($last && $familycounts[$last]>1 ? '<small>'.s($first).'</small>' : '').
+                    '</span></label>';
+            }
+            echo '</div></section>';
         }
         echo '</div></fieldset>';
     }
@@ -122,8 +148,30 @@ if ($run && !$error) {
     }
 }
 if ($run) {
-    foreach ($issues as [$course,$room,$when,$warning,$link]) {
-        echo html_writer::div(html_writer::link($link,s($course.' · '.$room.' · '.$when)).' — '.s($warning),'alert alert-warning');
+    if ($pending) {
+        require_once(__DIR__.'/hours.php');
+        echo '<section id="lca-missing"><h3>جلسات بدون ساعت رسمی ('.count($pending).')</h3>';
+        foreach ($pending as $i=>[$session,$editable,$prior]) {
+            [$course,$room,$when,,$link] = $issues[$i];
+            $title = s($course.' · '.$room);
+            $period = s($when.' تا '.$clock($session['b']));
+            echo '<article class="lca-missing-row"><div><b>'.$title.'</b><div>'.$period.'</div></div>'.
+                html_writer::link($link,'رفتن به درس',['class'=>'btn btn-link','target'=>'_blank','rel'=>'noopener']);
+            if ($editable) {
+                echo '<button type="button" class="btn btn-outline-primary" data-hours="lca-dialog-'.$i.'">تعیین ساعت</button>
+                    <dialog class="lca-dialog" id="lca-dialog-'.$i.'" aria-labelledby="lca-title-'.$i.'">
+                    <button type="button" class="btn btn-link" data-close>بستن ×</button>
+                    <h4 id="lca-title-'.$i.'">'.$title.'</h4><p>زمان برگزاری به وقت تهران · '.$period.'</p>'.
+                    lca_hours_form($link,$session,null,$prior,true).'</dialog>';
+            }
+            echo '</article>';
+        }
+        echo '</section>';
+    }
+    foreach ($issues as $i=>[$course,$room,$when,$warning,$link]) {
+        if (!isset($pending[$i])) {
+            echo html_writer::div(html_writer::link($link,s($course.' · '.$room.' · '.$when)).' — '.s($warning),'alert alert-warning');
+        }
     }
     echo '</div>';
 }

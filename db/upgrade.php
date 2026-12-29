@@ -26,5 +26,14 @@ function xmldb_local_connectattendance_upgrade($oldversion) {
         local_connectattendance_staff_defaults();
         upgrade_plugin_savepoint(true,2026122312,'local','connectattendance');
     }
+    if ($oldversion < 2026122320) {
+        $manager = $DB->get_manager();
+        $table = new xmldb_table('local_connectattendance');
+        $field = new xmldb_field('registeredby', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'roomscoid');
+        if (!$manager->field_exists($table,$field)) {
+            $manager->add_field($table,$field);
+        }
+        upgrade_plugin_savepoint(true,2026122320,'local','connectattendance');
+    }
     return true;
 }

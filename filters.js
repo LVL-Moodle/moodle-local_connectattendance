@@ -55,6 +55,70 @@
                 zoom(event.deltaY<0 ? 10 : -10);
             },{passive:false});
         }
+        for (const opener of root.querySelectorAll('[data-hours]')) {
+            const dialog = document.getElementById(opener.dataset.hours);
+            opener.onclick = () => dialog.showModal();
+            dialog.querySelector('[data-close]').onclick = () => dialog.close();
+        }
+        for (const editor of root.querySelectorAll('.lca-hours')) {
+            const breaks = editor.querySelector('.lca-pauses');
+            const template = breaks.firstElementChild.cloneNode(true);
+            const add = (a='', b='') => {
+                const item = template.cloneNode(true);
+                const inputs = item.querySelectorAll('input');
+                inputs[0].value = a;
+                inputs[1].value = b;
+                breaks.append(item);
+                return inputs[0];
+            };
+            editor.querySelector('.lca-add').onclick = () => add().focus();
+            breaks.onclick = event => {
+                if (event.target.matches('button')) {
+                    event.target.closest('.lca-break').remove();
+                    editor.dispatchEvent(new Event('input',{bubbles:true}));
+                }
+            };
+            const prior = editor.querySelector('[data-prior]');
+            if (prior) prior.onclick = () => {
+                const times = JSON.parse(prior.dataset.prior);
+                editor.elements.start.value = times[0];
+                editor.elements.end.value = times[1];
+                breaks.replaceChildren();
+                for (let i=2;i<times.length;i+=2) add(times[i],times[i+1]);
+                editor.dispatchEvent(new Event('input',{bubbles:true}));
+            };
+            editor.addEventListener('submit',async event => {
+                const error = editor.querySelector('.lca-hours-error');
+                for (const input of editor.querySelectorAll('.lca-hour')) {
+                    input.value = input.value.trim().replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16);
+                    if (input.value && !/^([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(input.value)) {
+                        event.preventDefault();
+                        error.textContent = 'ساعت را به شکل ۱۴:۳۰ وارد کنید.';
+                        input.focus();
+                        return;
+                    }
+                }
+                if (!editor.elements.inline) return;
+                event.preventDefault();
+                const button = editor.querySelector('[type=submit]');
+                button.disabled = true;
+                try {
+                    const response = await fetch(editor.action,{method:'POST',body:new FormData(editor)});
+                    const result = await response.json();
+                    if (!result.ok) {
+                        error.textContent = result.error;
+                        return;
+                    }
+                    editor.closest('dialog').close();
+                    form.action = location.pathname+'#lca-result';
+                    form.requestSubmit(form.querySelector('[name=run]'));
+                } catch {
+                    error.textContent = 'ثبت ساعت تأیید نشد. اتصال و دسترسی را بررسی کنید.';
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        }
         const search = document.getElementById('lca-search');
         if (search) {
             const grid = document.getElementById('lca-pupils');
@@ -66,7 +130,26 @@
             search.addEventListener('keydown',event => {
                 if (event.key==='Enter') event.preventDefault();
             });
+            const classes = [...grid.querySelectorAll('[data-class]')];
+            const filters = [...root.querySelectorAll('[data-group]')];
+            filters.forEach(button => button.addEventListener('click', () => {
+                button.setAttribute('aria-pressed',button.getAttribute('aria-pressed')!=='true');
+                const active = filters.filter(el => el.getAttribute('aria-pressed')==='true').map(el=>el.dataset.group);
+                classes.forEach(el => el.hidden = active.length>0 && !active.includes(el.dataset.class));
+            }));
+            for (const section of classes) {
+                section.querySelector('[data-bulk]').onclick = () => {
+                    const checked = !!section.querySelector('input:not(:checked)');
+                    section.querySelectorAll('input').forEach(el => el.checked=checked);
+                    grid.dispatchEvent(new Event('change',{bubbles:true}));
+                };
+            }
             const count = () => {
+                for (const section of classes) {
+                    const total = section.querySelectorAll('input').length;
+                    const selected = section.querySelectorAll('input:checked').length;
+                    section.querySelector('[data-bulk]').textContent = (total===selected?'لغو انتخاب کلاس':'انتخاب همه کلاس')+' · '+selected+' / '+total;
+                }
                 const n = grid.querySelectorAll('input:checked').length;
                 document.getElementById('lca-count').textContent = n.toLocaleString('fa-IR')+' نفر انتخاب شده';
             };

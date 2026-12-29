@@ -20,8 +20,8 @@ $slot = $make(8,-7,100,15);
 foreach ([
     [$wrong,[],false,null],
     [[$old,$future,$near],[],false,2],
-    [[$slot,$old],[],false,1],
-    [[$future],[],false,3],
+    [[$slot,$old],[],false,8],
+    [[$future],[],false,null],
     [[$legacy],[],true,7],
     [[$legacy],[],false,null],
     [[$legacy],['k7'=>['sco'=>100]],false,7],
@@ -31,3 +31,24 @@ foreach ([
     }
 }
 echo "Schedule checks passed\n";
+$four = $make(11,-28,100,9);
+$four->timestart += 900;
+$four->timeend -= 1800;
+$four->breaktimes = json_encode([[$four->timestart+1200,$four->timestart+1800]]);
+$now = ['sco'=>100,'a'=>strtotime('2026-12-23 09:10'),'b'=>strtotime('2026-12-23 10:35')];
+if (schedule::suggest($now,[$future,$four],[],false)!==$four) {
+    throw new Exception('Four week gap');
+}
+$plan = schedule::plan($now,$four);
+if (!$plan->match || date('H:i',$plan->timestart)!=='09:15' || date('H:i',$plan->timeend)!=='10:30'
+    || json_decode($plan->breaktimes,true)[0][0]!==$plan->timestart+1200) {
+    throw new Exception('Unexpected rounding or breaks');
+}
+$now['b']=strtotime('2026-12-23 10:20');
+$plan = schedule::plan($now,$four);
+if ($plan->match || date('H:i',$plan->timeend)!=='10:15' ||
+    schedule::read($now['a'],'۱۴:۰۵')!==strtotime('2026-12-23 14:05') ||
+    schedule::plan(['b'=>null]+$now,$four)->match) {
+    throw new Exception('Approval guard or clock conversion failed');
+}
+echo "Quarter hour tests passed\n";

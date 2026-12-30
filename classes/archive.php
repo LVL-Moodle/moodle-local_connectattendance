@@ -29,14 +29,17 @@ final class archive {
         $DB->delete_records_select(self::TABLE,'timeend < ?',[$before]);
     }
 
-    public static function sessions(int $room,int $now): array {
+    public static function sessions(int $room,int $now,?array &$complete=null): array {
         global $DB;
         $result = [];
         $rows = $DB->get_recordset_select(self::TABLE,'roomid=? AND timeend>=?',[$room,self::cutoff($now)]);
         try {
             foreach ($rows as $row) {
-                $session = json_decode($row->payload,true,512,JSON_THROW_ON_ERROR)[0];
+                [$session,,$ok] = json_decode($row->payload,true,512,JSON_THROW_ON_ERROR);
                 $result[$row->sessionkey] = array_intersect_key($session,array_flip(['sco','a','b','n']));
+                if ($complete !== null) {
+                    $complete[$row->sessionkey] = [$ok,$result[$row->sessionkey]];
+                }
             }
         } finally {
             $rows->close();

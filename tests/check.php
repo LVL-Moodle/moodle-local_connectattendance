@@ -87,3 +87,17 @@ $active = $api->active_rooms();
 check($fixture->calls === 1 && $active[12]['n'] === 2 && $active[9000]['n'] === null);
 check(array_keys(array_intersect_key($active,array_fill(1,1186,true))) === [12]);
 echo "Active room lookup passed\n";
+
+require_once __DIR__.'/../classes/room_batch.php';
+$rooms = range(1,1186);
+$plan = \local_connectattendance\room_batch::class;
+[$batch,$queue,$cursor] = $plan::plan($rooms,[],range(1000,1100),0);
+check(count($batch)===40 && $cursor===10 && count($queue)===71 && in_array(1000,$batch,true));
+$seen = [];
+for ($step=0;$step<119;$step++) {
+    [$batch,$queue,$cursor] = $plan::plan($rooms,$queue,[1187],$cursor);
+    check(count($batch)<=40 && !in_array(1187,$batch,true));
+    $seen = array_merge($seen,$batch);
+}
+check(count(array_unique($seen))===1186 && !$queue);
+echo "Bounded cache rotation passed\n";

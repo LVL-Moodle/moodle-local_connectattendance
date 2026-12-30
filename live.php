@@ -92,6 +92,7 @@ foreach ($categories as $cid=>$category) {
     array_pop($ancestors);
     $children[end($ancestors) ?: 0][] = $cid;
 }
+$PAGE->requires->js(new moodle_url('/local/connectattendance/branches.js',['v'=>2026123007]));
 $PAGE->requires->js(new moodle_url('/local/connectattendance/hosts.js',['v'=>2026123004]));
 echo $OUTPUT->header();
 echo '<section dir="rtl" class="lca"><h2>'.$heading.'</h2>';
@@ -103,14 +104,14 @@ if ($run) {
     $scope = $all ? 'همهٔ طبقه‌های مجاز' : implode('، ',array_map(fn($id)=>$categories[$id]->name,$selected));
     echo '<details class="mb-3"><summary>تغییر انتخاب · '.s($scope).'</summary>';
 }
-echo '<form method="get" class="border rounded p-3 mb-4"><fieldset><legend class="h5">انتخاب طبقه‌ها</legend>
+echo '<form method="get" class="border rounded p-3 mb-4"><fieldset id="lca-branches"><legend class="h5">انتخاب طبقه‌ها</legend>
     <p>یک یا چند طبقه را انتخاب کنید. زیرطبقه‌های هر انتخاب هم بررسی می‌شوند.</p>';
 $tree = function(int $parent) use (&$tree,$categories,$children,$selected,$all) {
     foreach ($children[$parent] ?? [] as $cid) {
         $label = '<label class="m-1"><input type="checkbox" name="branches[]" value="'.$cid.'"'.
-            (!$all && in_array($cid,$selected,true)?' checked':'').'> '.s($categories[$cid]->name).'</label>';
+            ($all || in_array($cid,$selected,true)?' checked':'').'> '.s($categories[$cid]->name).'</label>';
         if (isset($children[$cid])) {
-            echo '<details open><summary>'.$label.'</summary><div class="px-4">';
+            echo '<details><summary>'.$label.'</summary><div class="px-4">';
             $tree($cid);
             echo '</div></details>';
         } else {

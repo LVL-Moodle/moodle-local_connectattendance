@@ -69,6 +69,21 @@ final class source {
         return $result;
     }
 
+    public function recently_closed(int $since): array {
+        $rooms = [];
+        $rows = $this->request(['action'=>'report-bulk-consolidated-transactions','filter-type'=>'meeting',
+            'filter-gte-date-closed'=>gmdate('Y-m-d\TH:i:sO',$since)]);
+        foreach ($rows as $row) {
+            $id = (int)$row['sco-id'];
+            $end = strtotime((string)$row->{'date-closed'});
+            if ($id > 0 && $end && $end >= $since) {
+                $rooms[$id] = max($rooms[$id] ?? 0,$end);
+            }
+        }
+        arsort($rooms);
+        return array_keys($rooms);
+    }
+
     public function active_rooms(): array {
         $active = [];
         $rows = $this->request(['action'=>'report-active-meetings'],'//report-active-meetings/sco');
@@ -88,9 +103,9 @@ final class source {
         return array_filter($this->fetch_sessions($sco),fn($s)=>!$s['b']);
     }
 
-    public function sessions(int $sco, int $ttl): array {
+    public function sessions(int $sco, int $ttl, ?array &$complete=null): array {
         $key = 'rooms'.$sco;
-        $saved = archive::sessions($sco,$this->now);
+        $saved = archive::sessions($sco,$this->now,$complete);
         $legacy = $this->cache->get($key);
         if ($legacy) {
             foreach ($legacy[1] as $id=>$s) {
@@ -106,7 +121,7 @@ final class source {
                 return $this->fetch_sessions($sco);
             });
         } catch (\Throwable $e) {
-            if (!$saved) {
+            if (!$saved || $complete !== null) {
                 throw $e;
             }
             return $saved;

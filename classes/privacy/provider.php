@@ -12,6 +12,7 @@ use core_privacy\local\request\writer;
 class provider implements \core_privacy\local\metadata\provider,
         \core_privacy\local\request\plugin\provider, \core_privacy\local\request\core_userlist_provider {
     public static function get_metadata(collection $collection): collection {
+        $collection->add_database_table('local_lca_cache',['payload'=>'privacy:events'],'privacy:cache');
         return $collection->add_database_table('local_connectattendance',
             ['registeredby'=>'privacy:registeredby'],'privacy:metadata');
     }

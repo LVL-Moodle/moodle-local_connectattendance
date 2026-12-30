@@ -5,7 +5,7 @@ defined('MOODLE_INTERNAL') || die();
 final class coverage {
     public static function inspect(source $api,string $key,array $session,array $members,array $roster,object $cfg): array {
         try {
-            $events = $api->events($key,$session,DAYSECS*($cfg->days??30));
+            $events = $api->events($key,$session,DAYSECS*($cfg->days??60));
             return [$events,$session['b'] ? self::warning($members,$roster,$events,$cfg) : ''];
         } catch (incomplete_events $e) {
             return [$e->events,'دادهٔ ناکافی · سوابق دریافتی کامل نیست. این جلسه از محاسبات کنار گذاشته شد.'];

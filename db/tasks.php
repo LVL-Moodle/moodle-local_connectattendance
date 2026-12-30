@@ -6,4 +6,7 @@ $tasks = [[
  ],[
     'classname' => '\local_connectattendance\task\approve_hours',
     'blocking' => 0, 'minute'=>'*/30', 'hour'=>'*', 'day'=>'*', 'month'=>'*', 'dayofweek'=>'*',
+],[
+    'classname'=>'\local_connectattendance\task\collect_sessions',
+    'blocking'=>0,'minute'=>'R','hour'=>'*','day'=>'*','month'=>'*','dayofweek'=>'*',
 ]];

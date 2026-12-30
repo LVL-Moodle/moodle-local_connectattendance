@@ -53,5 +53,18 @@ function xmldb_local_connectattendance_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true,2026122324,'local','connectattendance');
     }
+    if ($oldversion < 2026123002) {
+        $manager = $DB->get_manager();
+        $file = new xmldb_file(__DIR__.'/install.xml');
+        $file->loadXMLStructure();
+        $table = $file->getStructure()->getTable('local_lca_cache');
+        if (!$manager->table_exists($table)) {
+            $manager->create_table($table);
+        }
+        if ((string)get_config('local_connectattendance','days') === '30') {
+            set_config('days',60,'local_connectattendance');
+        }
+        upgrade_plugin_savepoint(true,2026123002,'local','connectattendance');
+    }
     return true;
 }

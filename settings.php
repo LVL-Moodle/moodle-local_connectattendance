@@ -9,6 +9,8 @@ if ($hassiteconfig || has_capability('local/connectattendance:settings',context_
     foreach (['register'=>'سیاهه و کیفیت حضور دانش‌آموزان','student'=>'جزئیات مشکلات حضور دانش‌آموزان'] as $path=>$title) {
         $ADMIN->add('localplugins',new admin_externalpage($p.'_'.$path,$title,new moodle_url('/local/connectattendance/'.$path.'.php')));
     }
+    $ADMIN->add('localplugins',new admin_externalpage($p.'_cache','پاک‌سازی کش حضور',
+        new moodle_url('/local/connectattendance/cache.php'),'local/connectattendance:settings',true));
     $reviewurl = new moodle_url('/local/connectattendance/review.php');
     $ADMIN->add('localplugins',new admin_externalpage('local_connectattendance_review','بازبینی تمام ساعت‌های رسمی',
         $reviewurl,'local/connectattendance:settings'));
@@ -55,14 +57,15 @@ if ($hassiteconfig || has_capability('local/connectattendance:settings',context_
         $settings->add(new admin_setting_heading($p.'/qualityoptions','حد نصاب‌های وضعیت حضور',''));
         foreach (['completepct'=>['حداقل درصد حضور کامل',90], 'acceptablepct'=>['حداقل درصد حضور قابل قبول',75],
                   'partialpct'=>['حداقل درصد حضور ناقص',50], 'insufficientpct'=>['حداقل درصد حضور ناکافی',30],
-                  'days'=>['اعتبار کش ریز حضور به روز',30],
+                  'days'=>['مدت نگهداری سوابق حضور به روز',60],
                   'minutes'=>['اعتبار فهرست جلسات به دقیقه',15]] as $key => [$title,$default]) {
             if ($key==='days') {
                 $settings->add(new admin_setting_heading($p.'/cacheoptions','تنظیمات کش',''));
             }
-            $max = ['days'=>90,'minutes'=>1440][$key] ?? 100;
+            $max = ['days'=>730,'minutes'=>1440][$key] ?? 100;
             $settings->add(new admin_setting_configselect("$p/$key", $title,
-                $max===100 ? 'چهار حد نصاب را به ترتیب نزولی و متفاوت انتخاب کنید. کمتر از حد حضور ناکافی، غیبت است.' : 'صفر یعنی کش غیرفعال.',
+                $max===100 ? 'چهار حد نصاب را به ترتیب نزولی و متفاوت انتخاب کنید. کمتر از حد حضور ناکافی، غیبت است.' :
+                ($key==='days' ? 'از پایان جلسه محاسبه می‌شود. کرون هر ساعت سوابق قدیمی‌تر را حذف و جلسات پایان‌یافته را دریافت می‌کند. صفر همهٔ سوابق کش را در اجرای بعدی حذف می‌کند.' : 'صفر یعنی کش فهرست غیرفعال.'),
                 $default, array_combine(range($max===100?1:0,$max),range($max===100?1:0,$max))));
         }
         $settings->add(new admin_setting_heading($p.'/roles', 'دسترسی‌ها',

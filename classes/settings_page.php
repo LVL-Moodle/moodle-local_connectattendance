@@ -10,6 +10,12 @@ final class settings_page extends \admin_settingpage {
         foreach ($this->settings as $setting) {
             if ($setting instanceof \admin_setting_heading && $setting->visiblename !== '') {
                 $groups[++$i] = ['title'=>$setting->visiblename, 'body'=>'', 'open'=>false];
+                if ($setting->name === 'cacheoptions' && get_config('local_connectattendance','version') >= 2026123002) {
+                    $groups[$i]['body'] .= '<div class="my-3">'.\html_writer::link(
+                        new \moodle_url('/local/connectattendance/cache.php'),'پاک‌سازی کش',
+                        ['class'=>'btn btn-outline-danger']).' ‌ حجم داده‌های ذخیره‌شده ‌ <bdi dir="ltr">'.
+                        s(archive::size()).'</bdi></div>';
+                }
                 $setting = clone $setting;
                 $setting->visiblename = '';
             }

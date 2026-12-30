@@ -34,7 +34,6 @@ final class source {
         if (!$this->refresh && $ttl && $item && $item[0]+$ttl > $this->now) {
             return $item[1];
         }
-        $this->cache->delete($key);
         $data = $loader();
         if ($ttl) {
             $this->cache->set($key, [$this->now,$data]);
@@ -44,39 +43,83 @@ final class source {
 
     public function sessions(int $sco, int $ttl): array {
         $key = 'rooms'.$sco;
-        $list = $this->remember($key, $ttl, function() use ($sco) {
-            $result = [];
-            foreach ($this->request(['action'=>'report-meeting-sessions','sco-id'=>$sco]) as $r) {
-                $a = strtotime((string)$r->{'date-created'});
-                $raw = trim((string)$r->{'date-end'});
-                $b = $raw === '' ? null : strtotime($raw);
-                if (!$a || $b === false || ($b && $b < $a)) {
-                    throw new \RuntimeException();
+        $saved = archive::sessions($sco,$this->now);
+        $legacy = $this->cache->get($key);
+        if ($legacy) {
+            foreach ($legacy[1] as $id=>$s) {
+                if (!isset($saved[$id]) && $s['b'] && $s['b'] >= archive::cutoff($this->now) && ($item=$this->cache->get($id))) {
+                    archive::store($id,$s,$item[1],true);
+                    $saved[$id] = $s;
+                    $this->cache->delete($id);
                 }
-                $id = hash('sha256', $sco.'|'.$r['asset-id'].'|'.$a);
-                $result[$id] = ['sco'=>$sco,'a'=>$a,'b'=>$b,'n'=>(int)$r['num-participants']];
             }
-            return $result;
-        });
+        }
+        try {
+            $list = $this->remember($key, $ttl, function() use ($sco) {
+                $result = [];
+                foreach ($this->request(['action'=>'report-meeting-sessions','sco-id'=>$sco]) as $r) {
+                    $a = strtotime((string)$r->{'date-created'});
+                    $raw = trim((string)$r->{'date-end'});
+                    $b = $raw === '' ? null : strtotime($raw);
+                    if (!$a || $b === false || ($b && $b < $a)) {
+                        throw new \RuntimeException();
+                    }
+                    $id = hash('sha256', $sco.'|'.$r['asset-id'].'|'.$a);
+                    $result[$id] = ['sco'=>$sco,'a'=>$a,'b'=>$b,'n'=>(int)$r['num-participants']];
+                }
+                return $result;
+            });
+        } catch (\Throwable $e) {
+            if (!$saved) {
+                throw $e;
+            }
+            return $saved;
+        }
         foreach ($list as $s) {
             if (!$s['b']) {
                 $this->cache->delete($key);
                 break;
             }
         }
-        return $list;
+        return $list + $saved;
     }
 
     public function events(string $key, array $s, int $ttl): array {
-        return $this->remember($key, $s['b'] ? $ttl : 0, function() use ($s) {
+        $retain = $ttl && $s['b'] && $s['b'] >= archive::cutoff($this->now) && $s['b'] <= $this->now;
+        $old = $retain ? archive::read($key) : null;
+        if ($retain && !$old && ($legacy=$this->cache->get($key))) {
+            $old = archive::store($key,$s,$legacy[1],count($legacy[1]) >= $s['n']);
+            $this->cache->delete($key);
+        }
+        if (!$this->refresh && $old && $old[2] && $old[0] == $s) {
+            return $old[1];
+        }
+        $complete = true;
+        try {
             $params = ['action'=>'report-bulk-consolidated-transactions',
                 'filter-sco-id'=>$s['sco'],'filter-type'=>'meeting',
                 'filter-gte-date-created'=>gmdate('Y-m-d\TH:i:sO',$s['a']-1)];
             if ($s['b']) {
                 $params['filter-lte-date-closed'] = gmdate('Y-m-d\TH:i:sO',$s['b']+1);
             }
-            return self::parse($this->request($params), $s, $this->now);
-        });
+            $data = self::parse($this->request($params), $s, $this->now);
+        } catch (incomplete_events $e) {
+            $complete = false;
+            $data = $e->events;
+        } catch (\Throwable $e) {
+            if (!$old) {
+                throw $e;
+            }
+            [, $data, $complete] = $old;
+            $retain = false;
+        }
+        if ($retain) {
+            [, $data, $complete] = archive::store($key,$s,$data,$complete);
+        }
+        if (!$complete || count($data) < $s['n']) {
+            throw new incomplete_events($data);
+        }
+        return $data;
     }
 
     public static function parse(array $rows, array $s, int $now): array {
@@ -115,7 +158,11 @@ final class source {
 
     public function close(): void {
         if ($this->connection) {
-            aconnect_logout($this->connection);
+            try {
+                aconnect_logout($this->connection);
+            } catch (\Throwable $e) {
+                debugging('Adobe Connect logout failed', DEBUG_DEVELOPER);
+            }
         }
     }
 }

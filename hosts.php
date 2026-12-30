@@ -43,6 +43,10 @@ header('Cache-Control: private, no-store');
 $api = new \local_connectattendance\source(true,time());
 try {
     $live = $api->live($sco);
+    if ($key === 'current' && $live) {
+        uasort($live,fn($x,$y)=>$y['a']<=>$x['a']);
+        $key = array_key_first($live);
+    }
     $result = isset($live[$key]) ? $api->online_people($live[$key],$teachers) : ['ended'=>true];
 } catch (Throwable $e) {
     $result = ['unavailable'=>true];

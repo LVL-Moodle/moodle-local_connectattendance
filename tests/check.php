@@ -68,3 +68,22 @@ try {
     check($e->events === ['alex'=>[[$start+120,$start+240,false]]]);
     echo "Partial attendance retained for read-only inspection\n";
 }
+
+$fixture = new class {
+    public int $calls = 0;
+    public string $_xmlresponse = '';
+    public function get_connection() { return true; }
+    public function create_request($params) {
+        check($params === ['action'=>'report-active-meetings']);
+        $this->calls++;
+        $this->_xmlresponse = '<results><status code="ok"/><report-active-meetings>
+            <sco sco-id="12" active-participants="2"><date-begin>2026-01-01T09:00:00Z</date-begin></sco>
+            <sco sco-id="9000" active-participants=""/></report-active-meetings></results>';
+    }
+};
+$api = (new ReflectionClass(source::class))->newInstanceWithoutConstructor();
+(new ReflectionProperty(source::class,'connection'))->setValue($api,$fixture);
+$active = $api->active_rooms();
+check($fixture->calls === 1 && $active[12]['n'] === 2 && $active[9000]['n'] === null);
+check(array_keys(array_intersect_key($active,array_fill(1,1186,true))) === [12]);
+echo "Active room lookup passed\n";

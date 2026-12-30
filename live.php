@@ -135,41 +135,37 @@ if (!$run) {
     echo '</section>',$OUTPUT->footer();
     return;
 }
-echo '<p>آخرین بررسی هر اتاق حداکثر ۳۰ ثانیه نگه داشته می‌شود.</p>';
+echo '<p>فهرست اتاق‌های فعال حداکثر ۳۰ ثانیه نگه داشته می‌شود.</p>';
 require_once($CFG->dirroot.'/mod/adobeconnect/locallib.php');
 require_once($CFG->dirroot.'/mod/adobeconnect/connect_class.php');
 require_once($CFG->dirroot.'/mod/adobeconnect/connect_class_dom.php');
 $cache = cache::make('local_connectattendance','liverooms');
 $api = new source(true,time());
 $rows = [];
-$failed = 0;
 try {
-    foreach ($rooms as $sco=>$targets) {
-        try {
-            $snapshot = $cache->get('room'.$sco);
-            if (isset($snapshot['time']) && $snapshot['time'] > time()-30) {
-                $sessions = $snapshot['sessions'];
-            } else {
-                $sessions = $api->live($sco);
-                $cache->set('room'.$sco,['time'=>time(),'sessions'=>$sessions]);
-            }
-        } catch (Throwable $e) {
-            $failed++;
-            continue;
-        }
-        foreach ($sessions as $key=>$session) {
-            foreach ($targets as [$id,$category,$course,$name,$gid]) {
-                $rows[$category][] = [$session['a'],$category,$course,$name,$gid,$session['n'],$id,$key,$sco];
-            }
-        }
+    $snapshot = $cache->get('active');
+    if (isset($snapshot['time']) && $snapshot['time'] > time()-30) {
+        $active = $snapshot['active'];
+    } else {
+        $active = $api->active_rooms();
+        $cache->set('active',['time'=>time(),'active'=>$active]);
     }
+} catch (Throwable $e) {
+    $active = null;
 } finally {
     $api->close();
 }
-$fmt = new IntlDateFormatter('fa_IR@calendar=persian',0,0,'Asia/Tehran',IntlDateFormatter::TRADITIONAL,'EEEE d MMMM yyyy · HH:mm:ss');
-if ($failed) {
-    echo html_writer::div('وضعیت '.$failed.' اتاق از ادوبی دریافت نشد. دوباره فهرست را به‌روزرسانی کنید.','alert alert-warning');
+if ($active === null) {
+    echo html_writer::div('دریافت فهرست کلاس‌های فعال از ادوبی ممکن نشد. اتصال و دسترسی حساب سرویس به report-active-meetings را بررسی کنید.','alert alert-warning');
+    echo '</section>',$OUTPUT->footer();
+    return;
 }
+foreach (array_intersect_key($active,$rooms) as $sco=>$session) {
+    foreach ($rooms[$sco] as [$id,$category,$course,$name,$gid]) {
+        $rows[$category][] = [$session['a'],$course,$name,$gid,$session['n'],$id,$sco];
+    }
+}
+$fmt = new IntlDateFormatter('fa_IR@calendar=persian',0,0,'Asia/Tehran',IntlDateFormatter::TRADITIONAL,'EEEE d MMMM yyyy · HH:mm:ss');
 if (!$rows) {
     echo '<p>در اتاق‌های بررسی‌شده کلاس در حال برگزاری پیدا نشد.</p>';
 } else {
@@ -182,10 +178,10 @@ if (!$rows) {
         usort($rows[$cid],fn($a,$b)=>$b[0]<=>$a[0]);
         $table = new html_table();
         $table->head = ['درس','کلاس','گروه','شروع به وقت تهران','شرکت‌کننده','وضعیت','گزارش'];
-        foreach ($rows[$cid] as [$start,$category,$course,$name,$gid,$count,$id,$key,$sco]) {
-            $url = new moodle_url('/local/connectattendance/index.php',['id'=>$id,'session'=>$key,'fromlive'=>1]);
+        foreach ($rows[$cid] as [$start,$course,$name,$gid,$count,$id,$sco]) {
+            $url = new moodle_url('/local/connectattendance/index.php',['id'=>$id,'session'=>'current','room'=>$sco,'fromlive'=>1]);
             $table->data[] = [s($course),s($name),$gid?s(groups_get_group_name($gid)):'—',
-                $fmt->format($start),(int)$count,html_writer::span('در حال برگزاری','lca-live'),
+                $start ? $fmt->format($start) : '—',$count ?? '—',html_writer::span('در حال برگزاری','lca-live'),
                 html_writer::link($url,'مشاهده آنلاین',['class'=>'btn btn-outline-primary lca-session-action lca-view','data-lca-hosts'=>$sco])];
         }
         echo html_writer::div(html_writer::table($table),'table-responsive');

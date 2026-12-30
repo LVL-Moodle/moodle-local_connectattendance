@@ -69,6 +69,21 @@ final class source {
         return $result;
     }
 
+    public function active_rooms(): array {
+        $active = [];
+        $rows = $this->request(['action'=>'report-active-meetings'],'//report-active-meetings/sco');
+        foreach ($rows as $row) {
+            $sco = (int)$row['sco-id'];
+            if ($sco <= 0) {
+                throw new \UnexpectedValueException('Invalid meeting');
+            }
+            $count = trim((string)$row['active-participants']);
+            $active[$sco] = ['a'=>strtotime((string)$row->{'date-begin'}) ?: 0,
+                'n'=>$count === '' ? null : (int)$count];
+        }
+        return $active;
+    }
+
     public function live(int $sco): array {
         return array_filter($this->fetch_sessions($sco),fn($s)=>!$s['b']);
     }

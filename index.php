@@ -29,6 +29,7 @@ if ($checking) {
     \core\session\manager::write_close();
 }
 $key = optional_param('session','',PARAM_ALPHANUM);
+$currentroom = $key === 'current' ? required_param('room',PARAM_INT) : null;
 $uid = optional_param('student',0,PARAM_INT);
 $state = optional_param('state','',PARAM_ALPHA);
 $showall = optional_param('showall',0,PARAM_BOOL);
@@ -96,6 +97,9 @@ $duplicates = $roster['duplicates'];
 $rooms = $roster['rooms'];
 $sessions = $people = $errors = $rows = $missing = [];
 foreach ($roster['activityrooms'] as ['room'=>$room,'gid'=>$gid,'members'=>$members]) {
+    if ($currentroom !== null && (int)$room->meetingscoid !== $currentroom) {
+        continue;
+    }
     foreach ($members as $member) {
         $people[$member] = $names[$member];
     }
@@ -104,13 +108,23 @@ foreach ($roster['activityrooms'] as ['room'=>$room,'gid'=>$gid,'members'=>$memb
     }
     try {
         // Only a completed-only listing can reuse an older snapshot without missing newly opened rooms.
-        $list = $api->sessions((int)$room->meetingscoid, ($checking || ($state==='done' && !$key && !$uid)) ? 60*($cfg->minutes??15) : 0);
+        $list = $currentroom !== null ? $api->live($currentroom) : $api->sessions((int)$room->meetingscoid, ($checking || ($state==='done' && !$key && !$uid)) ? 60*($cfg->minutes??15) : 0);
         foreach ($list as $k=>$s) {
             $sessions[$k] = ['gid'=>$gid,'members'=>$members,'room'=>$gid ? groups_get_group_name($gid) : $cm->name] + $s;
         }
     } catch (Throwable $e) {
         $errors[] = 'دریافت فهرست جلسات از ادوبی ناموفق بود. اتصال و دسترسی گزارش را بررسی کنید.';
     }
+}
+if ($currentroom !== null) {
+    if (!$sessions || $checking || data_submitted()) {
+        $api->close();
+        redirect(new moodle_url('/local/connectattendance/live.php'),
+            $errors ? reset($errors) : 'این کلاس دیگر فعال یا در دسترس نیست.');
+    }
+    uasort($sessions,fn($x,$y)=>$y['a']<=>$x['a']);
+    $args['session'] = $key = array_key_first($sessions);
+    $PAGE->set_url($url());
 }
 $coverageissues = [];
 $check = function($k,$s) use ($api,$cfg,$roster,&$coverageissues) {

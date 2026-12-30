@@ -62,7 +62,7 @@ try {
         }
         foreach ($sessions as $key=>$session) {
             foreach ($targets as [$id,$category,$course,$name,$gid]) {
-                $rows[] = [$session['a'],$category,$course,$name,$gid,$session['n'],$id,$key];
+                $rows[] = [$session['a'],$category,$course,$name,$gid,$session['n'],$id,$key,$sco];
             }
         }
     }
@@ -71,6 +71,7 @@ try {
 }
 usort($rows,fn($a,$b)=>$b[0]<=>$a[0]);
 $fmt = new IntlDateFormatter('fa_IR@calendar=persian',0,0,'Asia/Tehran',IntlDateFormatter::TRADITIONAL,'EEEE d MMMM yyyy · HH:mm:ss');
+$PAGE->requires->js(new moodle_url('/local/connectattendance/hosts.js',['v'=>2026123004]));
 echo $OUTPUT->header();
 echo '<section dir="rtl" class="lca"><h2>'.$heading.'</h2>';
 echo html_writer::link($PAGE->url,'به‌روزرسانی فهرست',['class'=>'btn btn-outline-primary mb-3']);
@@ -82,11 +83,11 @@ if (!$rows) {
 } else {
     $table = new html_table();
     $table->head = ['طبقه','درس','کلاس','گروه','شروع به وقت تهران','شرکت‌کننده','وضعیت','گزارش'];
-    foreach ($rows as [$start,$category,$course,$name,$gid,$count,$id,$key]) {
+    foreach ($rows as [$start,$category,$course,$name,$gid,$count,$id,$key,$sco]) {
         $url = new moodle_url('/local/connectattendance/index.php',['id'=>$id,'session'=>$key,'fromlive'=>1]);
         $table->data[] = [s($category),s($course),s($name),$gid?s(groups_get_group_name($gid)):'—',
             $fmt->format($start),(int)$count,html_writer::span('در حال برگزاری','lca-live'),
-            html_writer::link($url,'مشاهده آنلاین',['class'=>'btn btn-outline-primary lca-session-action lca-view'])];
+            html_writer::link($url,'مشاهده آنلاین',['class'=>'btn btn-outline-primary lca-session-action lca-view','data-lca-hosts'=>$sco])];
     }
     echo html_writer::div(html_writer::table($table),'table-responsive');
 }

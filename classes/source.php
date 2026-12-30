@@ -16,7 +16,7 @@ final class source {
         $this->cache = \cache::make('local_connectattendance', 'reports');
     }
 
-    private function request(array $params): array {
+    private function request(array $params, string $path = '//row'): array {
         $this->connection ??= aconnect_login();
         if (!$this->connection->get_connection()) {
             throw new \RuntimeException();
@@ -26,7 +26,20 @@ final class source {
         if ($xml === false || (string)$xml->status['code'] !== 'ok') {
             throw new \RuntimeException();
         }
-        return $xml->xpath('//row');
+        return $xml->xpath($path);
+    }
+
+    public function online_people(array $session,array $teachers): array {
+        $rows = $this->request(['action'=>'report-bulk-consolidated-transactions',
+            'filter-sco-id'=>$session['sco'],'filter-type'=>'meeting',
+            'filter-gte-date-created'=>gmdate('Y-m-d\TH:i:sO',$session['a']-1)]);
+        try {
+            $principals = $this->request(['action'=>'permissions-info','acl-id'=>$session['sco'],
+                'filter-permission-id'=>'host'],'//permissions/principal');
+        } catch (\Throwable $e) {
+            $principals = null;
+        }
+        return online_people::match($session,$rows,$principals,$teachers);
     }
 
     private function remember(string $key, int $ttl, callable $loader): array {

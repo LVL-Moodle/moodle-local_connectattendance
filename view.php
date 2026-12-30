@@ -61,6 +61,7 @@ if ($export && ($key || $uid)) {
 }
 $PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122321]));
 if (!$key && !$uid) {
+    $PAGE->requires->js(new moodle_url('/local/connectattendance/hosts.js',['v'=>2026123004]));
     $PAGE->requires->js(new moodle_url('/local/connectattendance/coverage.js',['v'=>2026122331]));
 }
 echo $OUTPUT->header();
@@ -216,7 +217,7 @@ if (!$key && !$uid) {
         }
         if (!$s['b']) {
             $action = html_writer::link($sessionurl($k),'مشاهده آنلاین',
-                ['class'=>'btn btn-outline-primary lca-session-action lca-view']);
+                ['class'=>'btn btn-outline-primary lca-session-action lca-view','data-lca-hosts'=>$s['sco']]);
         } else {
             $action = '<div data-lca-check="'.s($k).'"><span data-wait>'.
                 $link($sessionurl($k),'بررسی داده‌ها…').'</span><div data-actions hidden>'.$action.'</div></div>';

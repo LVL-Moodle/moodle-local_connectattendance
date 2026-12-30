@@ -18,7 +18,7 @@ foreach ($rows as $r) {
     $colors[] = $palette[$j];
     $line = [$title($s),$s['room'],$u->username,$u->firstname,$u->lastname,$clock($r['start']),$clock($r['end']),
         $breaklabel($r['breaks']),lca_duration($r['duration']),$clock($r['first']),$clock($r['last']),
-        lca_duration($r['late']),lca_duration(!$s['b'] && $now <= $windows[$hours[$r['k']]]->timeend ? null : $r['early']),
+        lca_duration($r['late']),lca_duration(!$s['b'] && $now <= ($windows[$hours[$r['k']] ?? 0]->timeend ?? $now) ? null : $r['early']),
         $r['count'],lca_duration($r['gap']),lca_duration($r['seconds']),$export ? $r['percent'] : round($r['percent']),$status];
     array_splice($line,2,0,[$u->kind]);
     $body[] = $line;
@@ -72,8 +72,22 @@ if ($key && isset($sessions[$key]) && !$sessions[$key]['b'] && !$save) {
 }
 echo '<section dir="rtl" class="lca"><h2>گزارش حضور و غیاب · '.s($cm->name).'</h2>';
 $link = fn($href,$text)=>html_writer::link($href,$text,['class'=>'btn btn-outline-primary m-1']);
-if ($key || $uid) {
+if ($fromlive) {
+    echo $link(new moodle_url('/local/connectattendance/live.php'),'بازگشت به کلاس‌های در حال برگزاری');
+} else if ($key || $uid) {
     echo $link($url(['session'=>'','student'=>0,'status'=>-1,'q'=>'']),'بازگشت به فهرست جلسات');
+}
+if ($key && isset($sessions[$key]) && !$sessions[$key]['b']) {
+    $groupid = (int)$sessions[$key]['gid'];
+    if (!$cm->groupmode || has_capability('moodle/site:accessallgroups',$ctx) ||
+            ($groupid && groups_is_member($groupid,$USER->id))) {
+        $join = new moodle_url('/mod/adobeconnect/join.php',[
+            'id'=>$id,'groupid'=>$groupid,'sesskey'=>sesskey(),
+        ]);
+        echo html_writer::link($join,'پیوستن به کلاس',[
+            'class'=>'btn btn-success m-1','target'=>'_blank','rel'=>'noopener noreferrer',
+        ]);
+    }
 }
 if ($edit) {
     echo $link($url(['refresh'=>1,'sesskey'=>sesskey()]),'بازخوانی از ادوبی');
@@ -111,6 +125,7 @@ if ($key && isset($coverageissues[$key])) {
 echo '<form method="get" id="lca-filter" class="lca-fields"><input type="hidden" name="id" value="'.$id.'">';
 if ($key) {
     echo '<input type="hidden" name="session" value="'.s($key).'">';
+    echo html_writer::empty_tag('input',['type'=>'hidden','name'=>'fromlive','value'=>(int)$fromlive]);
     foreach ($datefields + compact('state','showall','order','official') as $name=>$value) {
         echo html_writer::empty_tag('input',['type'=>'hidden','name'=>$name,'value'=>$value]);
     }
@@ -199,7 +214,10 @@ if (!$key && !$uid) {
                     $OUTPUT->single_button($url($confirm+['status'=>-1,'q'=>'']),'تأیید و مشاهده','post').'</div></dialog>';
             }
         }
-        if ($s['b']) {
+        if (!$s['b']) {
+            $action = html_writer::link($sessionurl($k),'مشاهده آنلاین',
+                ['class'=>'btn btn-outline-primary lca-session-action lca-view']);
+        } else {
             $action = '<div data-lca-check="'.s($k).'"><span data-wait>'.
                 $link($sessionurl($k),'بررسی داده‌ها…').'</span><div data-actions hidden>'.$action.'</div></div>';
         }
@@ -214,6 +232,9 @@ if (!$key && !$uid) {
         $s = $sessions[$key];
         $w = $windows[$hours[$key]??0]??null;
         echo '<h4>'.$title($s).' تا '.($s['b']?$clock($s['b']):'اکنون').'</h4>';
+        if (!$s['b'] && !$w) {
+            echo '<p>گزارش زنده از شروع واقعی جلسه تا ساعت '.$clock($now).' محاسبه شده است. این بازه به‌عنوان ساعت رسمی ذخیره نمی‌شود.</p>';
+        }
         if (!empty($teaching)) {
             echo '<p>بازهٔ دانش‌آموزان با توجه به حضور معلم · '.$clock($teaching[0]).' تا '.$clock($teaching[1]).'</p>';
         }
@@ -229,14 +250,14 @@ if (!$key && !$uid) {
         if (!$edit && (!$w || $temporary)) {
             echo '<p>ساعت و زنگ‌های تفریح موقت فقط برای گزارش و اکسل شما استفاده می‌شوند و تا ۳۰ دقیقه در همین نشست قابل استفاده‌اند. ساعت رسمی کلاس تغییر نمی‌کند.</p>';
             echo lca_hours_form($url(),$s,$temporary,null,false,false,true);
-            if (!$w && empty($coverageissues[$key])) {
+            if ($s['b'] && !$w && empty($coverageissues[$key])) {
                 unset($missing[$key]);
             }
         }
         if ($edit) {
             $proposal = $w ? null : \local_connectattendance\schedule::suggest($s,$windows,$sessions,count($rooms)===1);
             echo lca_hours_form($url(),$s,$w,$proposal,false,optional_param('manual',0,PARAM_BOOL));
-            if ((!$w || \local_connectattendance\schedule::excluded($w,$cfg)) && empty($coverageissues[$key])) {
+            if ($s['b'] && (!$w || \local_connectattendance\schedule::excluded($w,$cfg)) && empty($coverageissues[$key])) {
                 unset($missing[$key]);
             }
         }

@@ -65,7 +65,8 @@ if ($save || $refresh || $export || $preview) {
     require_sesskey();
 }
 $base = '/local/connectattendance/index.php';
-$args = ['id'=>$id,'session'=>$key,'student'=>$uid] + compact('state','sort','showall','order','official') + $datefields + ['q'=>$search,'status'=>$filter];
+$fromlive = optional_param('fromlive',0,PARAM_BOOL);
+$args = ['fromlive'=>(int)$fromlive,'id'=>$id,'session'=>$key,'student'=>$uid] + compact('state','sort','showall','order','official') + $datefields + ['q'=>$search,'status'=>$filter];
 $url = function($extra=[]) use ($base,&$args) {
     $params = $extra+$args;
     if (empty($params['session'])) {
@@ -105,7 +106,7 @@ foreach ($roster['activityrooms'] as ['room'=>$room,'gid'=>$gid,'members'=>$memb
         // Only a completed-only listing can reuse an older snapshot without missing newly opened rooms.
         $list = $api->sessions((int)$room->meetingscoid, ($checking || ($state==='done' && !$key && !$uid)) ? 60*($cfg->minutes??15) : 0);
         foreach ($list as $k=>$s) {
-            $sessions[$k] = $s + ['members'=>$members,'room'=>$gid ? groups_get_group_name($gid) : $cm->name];
+            $sessions[$k] = ['gid'=>$gid,'members'=>$members,'room'=>$gid ? groups_get_group_name($gid) : $cm->name] + $s;
         }
     } catch (Throwable $e) {
         $errors[] = 'دریافت فهرست جلسات از ادوبی ناموفق بود. اتصال و دسترسی گزارش را بررسی کنید.';
@@ -274,6 +275,10 @@ foreach ($sessions as $k=>$s) {
         continue;
     }
     $w = $windows[$hours[$k]??0] ?? null;
+    if (!$w && !$s['b'] && $key) {
+        // A live snapshot is never persisted or used as an official-hours template.
+        $w = (object)['timestart'=>$s['a'],'timeend'=>$now,'breaktimes'=>'[]'];
+    }
     if (!$w) {
         $missing[$k] = 'ساعت رسمی وارد نشده است. برای محاسبه، ساعت جلسه را ثبت کنید.';
         continue;

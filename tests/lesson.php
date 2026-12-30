@@ -40,3 +40,10 @@ expect_lesson($r['gap']===30 && $r['early']===180 && $r['seconds']===990);
 expect_lesson($grace([])['status']===4 && $grace([[180,1020]],3,3,true)['seconds']===1020);
 expect_lesson($grace([[180,1020]],0,3)['late']===180);
 echo "Grace period checks passed\n";
+
+$live = ['t'=>[[100,700,true]], 's'=>[[220,700,true]]];
+$span = lesson::window([0,1],$users,$logins,array_count_values($logins),$live,100,700,$limits,[]);
+$grade = lesson::grade(false,$span,$live['s'],100,700,$limits,[],null,true);
+expect_lesson($grade['seconds']===480 && $grade['duration']===600 && $grade['percent']==80);
+expect_lesson(lesson::grade(false,$span,[],100,700,$limits,[],null,true)['percent']==0);
+echo "Live snapshot passed\n";

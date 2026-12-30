@@ -1,6 +1,14 @@
 <?php
 defined('MOODLE_INTERNAL') || die();
 
+function lca_room_allowed($cm,$ctx,int $gid,array $allowed,bool $background=false): bool {
+    if (!$gid || $background) {
+        return true;
+    }
+    $restricted = groups_get_activity_groupmode($cm) == SEPARATEGROUPS && !has_capability('moodle/site:accessallgroups',$ctx);
+    return (!$restricted && !$cm->groupingid) || isset($allowed[$gid]);
+}
+
 function lca_roster($cm,$course,$ctx,$background=false) {
     global $DB;
     $activityrooms = [];
@@ -43,7 +51,7 @@ function lca_roster($cm,$course,$ctx,$background=false) {
     $rooms = $DB->get_records('adobeconnect_meeting_groups',['instanceid'=>$cm->instance]);
     foreach ($rooms as $room) {
         $gid = (int)$room->groupid;
-        if (!$background && $gid && ($restricted || $cm->groupingid) && !isset($allowed[$gid])) {
+        if (!lca_room_allowed($cm,$ctx,$gid,$allowed,$background)) {
             continue;
         }
         $members = array_keys(array_filter($groups, fn($ids,$i)=>!$gid || in_array($gid,$ids) || $users[$i]->shared, ARRAY_FILTER_USE_BOTH));

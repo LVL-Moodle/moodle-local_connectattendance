@@ -41,6 +41,25 @@ final class source {
         return $data;
     }
 
+    private function fetch_sessions(int $sco): array {
+        $result = [];
+        foreach ($this->request(['action'=>'report-meeting-sessions','sco-id'=>$sco]) as $r) {
+            $a = strtotime((string)$r->{'date-created'});
+            $raw = trim((string)$r->{'date-end'});
+            $b = $raw === '' ? null : strtotime($raw);
+            if (!$a || $b === false || ($b && $b < $a)) {
+                throw new \RuntimeException();
+            }
+            $id = hash('sha256', $sco.'|'.$r['asset-id'].'|'.$a);
+            $result[$id] = ['sco'=>$sco,'a'=>$a,'b'=>$b,'n'=>(int)$r['num-participants']];
+        }
+        return $result;
+    }
+
+    public function live(int $sco): array {
+        return array_filter($this->fetch_sessions($sco),fn($s)=>!$s['b']);
+    }
+
     public function sessions(int $sco, int $ttl): array {
         $key = 'rooms'.$sco;
         $saved = archive::sessions($sco,$this->now);
@@ -56,18 +75,7 @@ final class source {
         }
         try {
             $list = $this->remember($key, $ttl, function() use ($sco) {
-                $result = [];
-                foreach ($this->request(['action'=>'report-meeting-sessions','sco-id'=>$sco]) as $r) {
-                    $a = strtotime((string)$r->{'date-created'});
-                    $raw = trim((string)$r->{'date-end'});
-                    $b = $raw === '' ? null : strtotime($raw);
-                    if (!$a || $b === false || ($b && $b < $a)) {
-                        throw new \RuntimeException();
-                    }
-                    $id = hash('sha256', $sco.'|'.$r['asset-id'].'|'.$a);
-                    $result[$id] = ['sco'=>$sco,'a'=>$a,'b'=>$b,'n'=>(int)$r['num-participants']];
-                }
-                return $result;
+                return $this->fetch_sessions($sco);
             });
         } catch (\Throwable $e) {
             if (!$saved) {

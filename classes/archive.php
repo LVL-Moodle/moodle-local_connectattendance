@@ -35,7 +35,8 @@ final class archive {
         $rows = $DB->get_recordset_select(self::TABLE,'roomid=? AND timeend>=?',[$room,self::cutoff($now)]);
         try {
             foreach ($rows as $row) {
-                $result[$row->sessionkey] = json_decode($row->payload,true,512,JSON_THROW_ON_ERROR)[0];
+                $session = json_decode($row->payload,true,512,JSON_THROW_ON_ERROR)[0];
+                $result[$row->sessionkey] = array_intersect_key($session,array_flip(['sco','a','b','n']));
             }
         } finally {
             $rows->close();
@@ -51,6 +52,8 @@ final class archive {
 
     public static function store(string $key,array $session,array $events,bool $complete): array {
         global $DB;
+        // Moodle membership and room labels are resolved for the current viewer.
+        $session = array_intersect_key($session,array_flip(['sco','a','b','n']));
         $candidate = [$session,$events,$complete];
         $lock = \core\lock\lock_config::get_lock_factory(self::PLUGIN)->get_lock('cache'.$key,5);
         if (!$lock) {

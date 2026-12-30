@@ -61,7 +61,7 @@ if ($export && ($key || $uid)) {
 }
 $PAGE->requires->js(new moodle_url('/local/connectattendance/filters.js',['v'=>2026122321]));
 if (!$key && !$uid) {
-    $PAGE->requires->js(new moodle_url('/local/connectattendance/hosts.js',['v'=>2026123004]));
+    $PAGE->requires->js(new moodle_url('/local/connectattendance/hosts.js',['v'=>2026123008]));
     $PAGE->requires->js(new moodle_url('/local/connectattendance/coverage.js',['v'=>2026122331]));
 }
 echo $OUTPUT->header();

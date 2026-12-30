@@ -93,14 +93,28 @@ final class source {
                 throw new \UnexpectedValueException('Invalid meeting');
             }
             $count = trim((string)$row['active-participants']);
+            $count = ctype_digit($count) ? (int)$count : null;
+            if ($count === 0) {
+                continue;
+            }
             $active[$sco] = ['a'=>strtotime((string)$row->{'date-begin'}) ?: 0,
-                'n'=>$count === '' ? null : (int)$count];
+                'n'=>$count];
         }
         return $active;
     }
 
     public function live(int $sco): array {
-        return array_filter($this->fetch_sessions($sco),fn($s)=>!$s['b']);
+        $live = array_filter($this->fetch_sessions($sco),fn($s)=>!$s['b']);
+        if (!$live) {
+            // Only a successful room lookup can retire an entry. Preserve the other rooms and original expiry.
+            $cache = \cache::make('local_connectattendance','liverooms');
+            $snapshot = $cache->get('active');
+            if (isset($snapshot['active'][$sco]) && $snapshot['time'] <= $this->now) {
+                unset($snapshot['active'][$sco]);
+                $cache->set('active',$snapshot);
+            }
+        }
+        return $live;
     }
 
     public function sessions(int $sco, int $ttl, ?array &$complete=null): array {

@@ -53,7 +53,19 @@
                     {method: 'POST', body, signal: controller.signal, cache: 'no-store'});
                 const data = await res.json();
                 if (controller.signal.aborted) return;
-                if (data.ended) return draw([['جلسه دیگر فعال نیست', []]]);
+                if (res.ok && data.ended) {
+                    if (!link.closest('[data-live-group]')) return draw([['جلسه دیگر فعال نیست', []]]);
+                    hide();
+                    for (const item of document.querySelectorAll('[data-live-group] a[data-lca-hosts]')) {
+                        if (item.dataset.lcaHosts !== link.dataset.lcaHosts) continue;
+                        const group = item.closest('[data-live-group]');
+                        item.closest('tr')?.remove();
+                        if (!group.querySelector('a[data-lca-hosts]')) group.remove();
+                    }
+                    const empty = document.querySelector('[data-live-empty]');
+                    if (empty && !document.querySelector('[data-live-group]')) empty.hidden = false;
+                    return;
+                }
                 if (!res.ok || !Array.isArray(data.teachers)) throw new Error();
                 const sections = [['هاست‌های آنلاین', data.hosts === null ? ['مجوز میزبان قابل بررسی نیست'] :
                     data.hosts.length ? data.hosts : ['هاست متصلی شناسایی نشد']]];

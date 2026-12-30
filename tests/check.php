@@ -78,6 +78,7 @@ $fixture = new class {
         $this->calls++;
         $this->_xmlresponse = '<results><status code="ok"/><report-active-meetings>
             <sco sco-id="12" active-participants="2"><date-begin>2026-01-01T09:00:00Z</date-begin></sco>
+            <sco sco-id="13" active-participants="0"/><sco sco-id="14" active-participants="1"/>
             <sco sco-id="9000" active-participants=""/></report-active-meetings></results>';
     }
 };
@@ -85,7 +86,8 @@ $api = (new ReflectionClass(source::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(source::class,'connection'))->setValue($api,$fixture);
 $active = $api->active_rooms();
 check($fixture->calls === 1 && $active[12]['n'] === 2 && $active[9000]['n'] === null);
-check(array_keys(array_intersect_key($active,array_fill(1,1186,true))) === [12]);
+check(array_keys(array_intersect_key($active,array_fill(1,1186,true))) === [12,14]);
+check($active[14]["n"] === 1 && !isset($active[13]));
 echo "Active room lookup passed\n";
 
 require_once __DIR__.'/../classes/room_batch.php';

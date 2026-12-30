@@ -93,7 +93,7 @@ foreach ($categories as $cid=>$category) {
     $children[end($ancestors) ?: 0][] = $cid;
 }
 $PAGE->requires->js(new moodle_url('/local/connectattendance/branches.js',['v'=>2026123007]));
-$PAGE->requires->js(new moodle_url('/local/connectattendance/hosts.js',['v'=>2026123004]));
+$PAGE->requires->js(new moodle_url('/local/connectattendance/hosts.js',['v'=>2026123008]));
 echo $OUTPUT->header();
 echo '<section dir="rtl" class="lca"><h2>'.$heading.'</h2>';
 if (!$accessible) {
@@ -162,6 +162,9 @@ if ($active === null) {
     return;
 }
 foreach (array_intersect_key($active,$rooms) as $sco=>$session) {
+    if ($session['n'] === 0) {
+        continue;
+    }
     foreach ($rooms[$sco] as [$id,$category,$course,$name,$gid]) {
         $rows[$category][] = [$session['a'],$course,$name,$gid,$session['n'],$id,$sco];
     }
@@ -175,7 +178,7 @@ if (!$rows) {
             continue;
         }
         $trail = array_map(fn($id)=>$categories[$id]->name,$paths[$cid]);
-        echo '<h3 class="mt-4 mb-2">'.s(implode(' / ',$trail)).'</h3>';
+        echo '<div data-live-group><h3 class="mt-4 mb-2">'.s(implode(' / ',$trail)).'</h3>';
         usort($rows[$cid],fn($a,$b)=>$b[0]<=>$a[0]);
         $table = new html_table();
         $table->head = ['درس','کلاس','گروه','شروع به وقت تهران','شرکت‌کننده','وضعیت','گزارش'];
@@ -185,7 +188,8 @@ if (!$rows) {
                 $start ? $fmt->format($start) : '—',$count ?? '—',html_writer::span('در حال برگزاری','lca-live'),
                 html_writer::link($url,'مشاهده آنلاین',['class'=>'btn btn-outline-primary lca-session-action lca-view','data-lca-hosts'=>$sco])];
         }
-        echo html_writer::div(html_writer::table($table),'table-responsive');
+        echo html_writer::div(html_writer::table($table),'table-responsive'),'</div>';
     }
+    echo '<p hidden data-live-empty role="status">در اتاق‌های بررسی‌شده کلاس در حال برگزاری پیدا نشد.</p>';
 }
 echo '</section>',$OUTPUT->footer();
